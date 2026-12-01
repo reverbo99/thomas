@@ -256,6 +256,18 @@
                         <td>Passenger route:</td>
                         <td>{{ $data->pickup_point ?? optional($data->schedule)->from ?? 'N/A' }} - {{ $data->dropping_point ?? optional($data->schedule)->to ?? 'N/A' }}</td>
                     </tr>
+                    @if (!empty($data->boarding_location))
+                        <tr>
+                            <td>Boarding point:</td>
+                            <td>{{ $data->boarding_location }}</td>
+                        </tr>
+                    @endif
+                    @if (!empty($data->alighting_location))
+                        <tr>
+                            <td>Alighting point:</td>
+                            <td>{{ $data->alighting_location }}</td>
+                        </tr>
+                    @endif
                     <tr>
                         <td>Travel date:</td>
                         <td>{{ $travelDateFormatted }}</td>

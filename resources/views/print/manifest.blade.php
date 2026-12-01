@@ -178,8 +178,18 @@
                         <td>{{ $booking['booking_code'] ?? '' }}</td>
                         <td>{{ $booking['issue_date'] ?? '' }}</td>
                         <td>{{ $booking['issue_by'] ?? '' }}</td>
-                        <td>{{ $booking['pickup_point'] ?? '' }}</td>
-                        <td>{{ $booking['dropping_point'] ?? '' }}</td>
+                        <td>
+                            {{ $booking['pickup_point'] ?? '' }}
+                            @if (!empty($booking['boarding_location']))
+                                <br><small>{{ $booking['boarding_location'] }}</small>
+                            @endif
+                        </td>
+                        <td>
+                            {{ $booking['dropping_point'] ?? '' }}
+                            @if (!empty($booking['alighting_location']))
+                                <br><small>{{ $booking['alighting_location'] }}</small>
+                            @endif
+                        </td>
                         <td class="text-right">{{ $booking['base_fare'] ?? '0' }}</td>
                         <td class="text-right">{{ $booking['manifest_discount'] ?? '0' }}</td>
                         <td class="text-right">{{ $booking['paid_fare'] ?? '0' }}</td>

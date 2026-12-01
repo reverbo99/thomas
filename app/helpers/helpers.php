@@ -63,11 +63,20 @@ if (!function_exists('normalize_booking_point_name')) {
 
 if (!function_exists('with_route_endpoint_points')) {
     /**
-     * Add schedule/route from & to cities as pickup/dropoff options when missing.
+     * Add schedule/route from, via, & to cities as stopping city options when missing.
      */
-    function with_route_endpoint_points($points, ?string $from, ?string $to, float $basePrice = 0)
+    function with_route_endpoint_points($points, ?string $from, ?string $to, float $basePrice = 0, array $viaCities = [])
     {
-        $points = collect($points ?? []);
+        $points = collect($points ?? [])->map(function ($point) {
+            $raw = (string) ($point->point ?? '');
+            if ($raw !== '' && ctype_digit(trim($raw)) && isset($point->city) && !empty($point->city->name)) {
+                $cloned = clone $point;
+                $cloned->point = trim((string) $point->city->name);
+                return $cloned;
+            }
+            return $point;
+        });
+
         $from = trim((string) $from);
         $to = trim((string) $to);
 
@@ -83,7 +92,30 @@ if (!function_exists('with_route_endpoint_points')) {
             });
         };
 
-        if ($from !== '' && ! $hasPoint(1, $from)) {
+        foreach ($viaCities as $viaCity) {
+            $viaCity = trim((string) $viaCity);
+            if ($viaCity === '') {
+                continue;
+            }
+            if (normalize_booking_point_name($viaCity) !== normalize_booking_point_name($to) && !$hasPoint(1, $viaCity)) {
+                $points->push((object) [
+                    'point' => $viaCity,
+                    'point_mode' => 1,
+                    'amount' => $basePrice,
+                    'state' => 'yes',
+                ]);
+            }
+            if (normalize_booking_point_name($viaCity) !== normalize_booking_point_name($from) && !$hasPoint(2, $viaCity)) {
+                $points->push((object) [
+                    'point' => $viaCity,
+                    'point_mode' => 2,
+                    'amount' => $basePrice,
+                    'state' => 'yes',
+                ]);
+            }
+        }
+
+        if ($from !== '' && !$hasPoint(1, $from)) {
             $points->prepend((object) [
                 'point' => $from,
                 'point_mode' => 1,
@@ -92,7 +124,7 @@ if (!function_exists('with_route_endpoint_points')) {
             ]);
         }
 
-        if ($to !== '' && ! $hasPoint(2, $to)) {
+        if ($to !== '' && !$hasPoint(2, $to)) {
             $points->prepend((object) [
                 'point' => $to,
                 'point_mode' => 2,
@@ -106,22 +138,41 @@ if (!function_exists('with_route_endpoint_points')) {
 }
 
 if (!function_exists('apply_booking_filtered_points')) {
-    function apply_booking_filtered_points($car)
+    function apply_booking_filtered_points($car, ?string $searchFrom = null, ?string $searchTo = null)
     {
         if ($car === null) {
             return null;
         }
 
+        $searchService = app(\App\Services\RouteSearchService::class);
         $from = $car->schedule->from ?? $car->route->from ?? null;
         $to = $car->schedule->to ?? $car->route->to ?? null;
         $basePrice = (float) ($car->route->price ?? 0);
+
+        $viaCities = $searchService->parseViaCities($car->route?->via?->name ?? '');
+        if ($searchService->isReturnDirection($car->schedule ?? null, $car->route ?? null)) {
+            $viaCities = array_reverse($viaCities);
+        }
 
         $car->filtered_points = with_route_endpoint_points(
             $car->filtered_points ?? collect(),
             $from,
             $to,
-            $basePrice
+            $basePrice,
+            $viaCities
         );
+
+        $car->search_from = $searchFrom ? trim($searchFrom) : null;
+        $car->search_to = $searchTo ? trim($searchTo) : null;
+        $car->preselected_pickup = $searchFrom
+            ? ($searchService->findMatchingPointValue($car->filtered_points, 1, $searchFrom) ?? trim($searchFrom))
+            : null;
+        $car->preselected_dropping = $searchTo
+            ? ($searchService->findMatchingPointValue($car->filtered_points, 2, $searchTo) ?? trim($searchTo))
+            : null;
+        $car->preselected_amount = ($searchFrom && $searchTo)
+            ? $searchService->resolveSegmentPrice($car->schedule ?? null, $car->route ?? null, $searchFrom, $searchTo)
+            : $basePrice;
 
         return $car;
     }
@@ -1714,7 +1765,9 @@ if (!function_exists('booking_to_report_row')) {
             'arrival_datetime' => $arrivalLabel,
             'seat' => $booking->seat ?? 'N/A',
             'pickup_point' => $booking->pickup_point ?? 'N/A',
+            'boarding_location' => $booking->boarding_location ?? null,
             'dropping_point' => $booking->dropping_point ?? '',
+            'alighting_location' => $booking->alighting_location ?? null,
             'customer_name' => $booking->customer_name ?? 'N/A',
             'customer_phone' => $booking->customer_phone ?? 'N/A',
             'bus_fee' => (string) $ticketFareOnly,

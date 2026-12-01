@@ -30,6 +30,7 @@ use App\Services\DiscountService;
 use App\Services\ExcessLuggageService;
 use App\Services\FareFormulaService;
 use App\Services\RouteDistanceService;
+use App\Services\RouteSearchService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Exception;
@@ -374,14 +375,14 @@ class BookingController extends Controller
 
         $car = bus::with([
             'busname',
-            'route',
+            'route.via',
             'schedule' => function ($query) use ($from, $to) {
                 $query->where('from', $from)->where('to', $to);
                 if ($date = session('departure_date')) {
                     $query->where('schedule_date', $date);
                 }
             },
-            'route.points',
+            'route.points.city',
         ])->find($id);
 
         if ($car === null || $car->route === null || $car->schedule === null) {
@@ -393,13 +394,13 @@ class BookingController extends Controller
             'end' => $car->schedule->end ?? $car->route->route_end,
         ]);
 
-        if ($car->route->from == $car->schedule->from) {
-            $car->filtered_points = $car->route->points->filter(fn ($point) => $point->state === 'no');
-        } else {
-            $car->filtered_points = $car->route->points->filter(fn ($point) => $point->state === 'yes');
-        }
+        $searchService = app(RouteSearchService::class);
+        $car->filtered_points = $searchService->directionPoints($car->schedule, $car->route);
 
-        return apply_booking_filtered_points($car);
+        $searchFrom = $request->query('search_from') ?: ($car->schedule->from ?? null);
+        $searchTo = $request->query('search_to') ?: ($car->schedule->to ?? null);
+
+        return apply_booking_filtered_points($car, $searchFrom, $searchTo);
     }
 
     private function isInlineBookingRequest(Request $request): bool
@@ -423,7 +424,8 @@ class BookingController extends Controller
 
         $car = bus::with([
             'busname',
-            'route',
+            'route.via',
+            'route.points',
             'schedule' => function ($query) use ($travel_date, $booking_form) {
                 $query->where('schedule_date', $travel_date);
                 if (!empty($booking_form['from']) && !empty($booking_form['to'])) {
@@ -436,14 +438,15 @@ class BookingController extends Controller
             return null;
         }
 
-        $booked_seats = Booking::where('bus_id', $bus_id)
-            ->where('travel_date', $travel_date)
-            ->whereIn('payment_status', ['Paid', 'Reserved', 'resaved'])
-            ->pluck('seat')
-            ->flatMap(fn ($seats) => explode(',', $seats))
-            ->unique()
-            ->values()
-            ->toArray();
+        $booked_seats = app(RouteSearchService::class)->bookedSeatsForSegment(
+            (int) $bus_id,
+            (string) $travel_date,
+            $car->schedule,
+            $car->route,
+            $booking_form['search_from'] ?? ($booking_form['pickup_point'] ?? null),
+            $booking_form['search_to'] ?? ($booking_form['dropping_point'] ?? null),
+            ['Paid', 'Reserved', 'resaved']
+        );
 
         $distance = $info['route_distance'] ?? 0;
         $setting = Setting::first();
@@ -497,15 +500,17 @@ class BookingController extends Controller
             return response()->json(['ok' => false, 'message' => __('all.select_at_least_one_seat')], 422);
         }
 
-        $booked = Booking::where('bus_id', $bus_info['bus_id'])
-            ->where('travel_date', $bus_info['travel_date'])
-            ->whereIn('payment_status', ['Paid', 'Reserved', 'resaved'])
-            ->pluck('seat')
-            ->flatMap(fn ($s) => explode(',', $s))
-            ->map(fn ($s) => trim($s))
-            ->unique()
-            ->values()
-            ->toArray();
+        $schedule = !empty($bus_info['schedule_id']) ? Schedule::with('route.via', 'route.points')->find($bus_info['schedule_id']) : null;
+        $route = $schedule?->route ?? (!empty($bus_info['route_id']) ? route::with('via', 'points')->find($bus_info['route_id']) : null);
+        $booked = app(RouteSearchService::class)->bookedSeatsForSegment(
+            (int) $bus_info['bus_id'],
+            (string) $bus_info['travel_date'],
+            $schedule,
+            $route,
+            $bus_info['search_from'] ?? ($bus_info['pickup_point'] ?? null),
+            $bus_info['search_to'] ?? ($bus_info['dropping_point'] ?? null),
+            ['Paid', 'Reserved', 'resaved']
+        );
 
         $alreadyBooked = array_intersect($selected, $booked);
         if (!empty($alreadyBooked)) {
@@ -581,12 +586,25 @@ class BookingController extends Controller
 
     public function get_form(Request $request)
     {
+        $request->validate([
+            'boarding_location' => 'nullable|string|max:255',
+            'alighting_location' => 'nullable|string|max:255',
+        ]);
+
         $route = route::find($request->route_id);
         $schedule = Schedule::find($request->schedule_id);
         $cityFrom = $schedule ? $schedule->from : ($route ? $route->from : null);
         $cityTo = $schedule ? $schedule->to : ($route ? $route->to : null);
-        $pickupPoint = $request->pickup_point ?? $cityFrom;
-        $droppingPoint = $request->dropping_point ?? $cityTo;
+        $pickupPoint = $request->pickup_point ?: $cityFrom;
+        $droppingPoint = $request->dropping_point ?: $cityTo;
+        $boardingLocation = trim((string) $request->input('boarding_location', ''));
+        $alightingLocation = trim((string) $request->input('alighting_location', ''));
+        $searchFrom = trim((string) $request->input('search_from', '')) ?: $pickupPoint;
+        $searchTo = trim((string) $request->input('search_to', '')) ?: $droppingPoint;
+        $rawAmount = $request->input('dropping_point_amount');
+        $resolvedAmount = is_numeric($rawAmount) && (float) $rawAmount > 0
+            ? (float) $rawAmount
+            : ($route ? (float) $route->price : 0);
 
         $storedDistance = $route ? (float) ($route->distance ?? 0) : 0.0;
         $routeDistance = RouteDistanceService::resolveForBooking(
@@ -613,11 +631,15 @@ class BookingController extends Controller
             'bus_id' => $request->bus_id,
             'from' => $cityFrom,
             'to' => $cityTo,
+            'search_from' => $searchFrom,
+            'search_to' => $searchTo,
             'route_id' => $request->route_id,
             'pickup_point' => $pickupPoint,
             'dropping_point' => $droppingPoint,
+            'boarding_location' => $boardingLocation !== '' ? $boardingLocation : null,
+            'alighting_location' => $alightingLocation !== '' ? $alightingLocation : null,
             'travel_date' => $this->resolveBookingTravelDate($request),
-            'dropping_point_amount' => $request->dropping_point_amount ?? ($route ? $route->price : 0),
+            'dropping_point_amount' => $resolvedAmount,
             'route_distance' => $routeDistance,
             'schedule_id' => $request->schedule_id,
         ];
@@ -675,15 +697,17 @@ class BookingController extends Controller
             return redirect()->to(booking_route('seats'))->with('error', __('all.select_at_least_one_seat'));
         }
 
-        $booked = Booking::where('bus_id', $bus_info['bus_id'])
-            ->where('travel_date', $bus_info['travel_date'])
-            ->whereIn('payment_status', ['Paid', 'Reserved', 'resaved'])
-            ->pluck('seat')
-            ->flatMap(fn ($s) => explode(',', $s))
-            ->map(fn ($s) => trim($s))
-            ->unique()
-            ->values()
-            ->toArray();
+        $schedule = !empty($bus_info['schedule_id']) ? Schedule::with('route.via', 'route.points')->find($bus_info['schedule_id']) : null;
+        $route = $schedule?->route ?? (!empty($bus_info['route_id']) ? route::with('via', 'points')->find($bus_info['route_id']) : null);
+        $booked = app(RouteSearchService::class)->bookedSeatsForSegment(
+            (int) $bus_info['bus_id'],
+            (string) $bus_info['travel_date'],
+            $schedule,
+            $route,
+            $bus_info['search_from'] ?? ($bus_info['pickup_point'] ?? null),
+            $bus_info['search_to'] ?? ($bus_info['dropping_point'] ?? null),
+            ['Paid', 'Reserved', 'resaved']
+        );
 
         $alreadyBooked = array_intersect($selected, $booked);
         if (!empty($alreadyBooked)) {
@@ -915,6 +939,8 @@ class BookingController extends Controller
                 'via' => $car->route->via->name ?? null,
                 'pickup' => $bus_info['pickup_point'] ?? ($bus_info['from'] ?? null),
                 'dropping' => $bus_info['dropping_point'] ?? ($bus_info['to'] ?? null),
+                'boarding_location' => $bus_info['boarding_location'] ?? null,
+                'alighting_location' => $bus_info['alighting_location'] ?? null,
                 'travel_date' => $bus_info['travel_date'] ?? null,
                 'depart_time' => $departTime,
                 'seats' => $seatList,
@@ -1035,7 +1061,9 @@ class BookingController extends Controller
             'bus_id' => session()->get('booking_form')['bus_id'],
             'route_id' => session()->get('booking_form')['route_id'],
             'pickup_point' => session()->get('booking_form')['pickup_point'],
+            'boarding_location' => session()->get('booking_form')['boarding_location'] ?? null,
             'dropping_point' => session()->get('booking_form')['dropping_point'],
+            'alighting_location' => session()->get('booking_form')['alighting_location'] ?? null,
             'travel_date' => session()->get('booking_form')['travel_date'],
             'seat' => session()->get('booking_form')['seats'],
             'amount' => round($amount),
@@ -1194,7 +1222,9 @@ class BookingController extends Controller
             'bus_id' => $bookingForm['bus_id'],
             'route_id' => $bookingForm['route_id'],
             'pickup_point' => $bookingForm['pickup_point'],
+            'boarding_location' => $bookingForm['boarding_location'] ?? null,
             'dropping_point' => $bookingForm['dropping_point'],
+            'alighting_location' => $bookingForm['alighting_location'] ?? null,
             'travel_date' => $bookingForm['travel_date'],
             'seat' => $bookingForm['seats'],
             'amount' => round($amount),
@@ -1556,57 +1586,71 @@ class BookingController extends Controller
 
         session()->put('departure_date', $departure_date);
 
-        // Query buses with relationships and filter by route
-        $busQuery = Bus::with([
-            'busname' => function ($query) {
-                $query->where('status', 1);
-            },
+        $searchService = app(RouteSearchService::class);
+        $busClass = !empty($validated['bus_class']) && $validated['bus_class'] !== 'any'
+            ? $validated['bus_class']
+            : null;
+
+        $schedules = Schedule::with([
+            'bus.busname',
+            'bus.route.via',
+            'bus.route.points.city',
             'route.via',
-            'schedule' => function ($query) use ($departureCityName, $arrivalCityName, $departure_date) {
-                $query->where('from', $departureCityName)
-                    ->where('to', $arrivalCityName)
-                    ->where('schedule_date', $departure_date);
-            },
-            'booking' => function ($query) use ($departure_date) {
+            'route.points.city',
+            'bus.booking' => function ($query) use ($departure_date) {
                 $query->where('travel_date', $departure_date)
                     ->where('payment_status', 'Paid');
-            }
+            },
         ])
-            ->whereHas('busname', function ($query) {
+            ->where('schedule_date', $departure_date)
+            ->whereHas('bus.busname', function ($query) {
                 $query->where('status', 1);
             })
-            ->whereHas('schedule', function ($query) use ($departureCityName, $arrivalCityName, $departure_date) {
-                $query->where('from', $departureCityName)
-                    ->where('to', $arrivalCityName)
-                    ->where('schedule_date', $departure_date);
-            });
-
-        // Add bus class filter if specified and not "any"
-        if (!empty($validated['bus_class']) && $validated['bus_class'] !== 'any') {
-            $busQuery->where('bus_type', $validated['bus_class']);
-        }
-
-        $busList = $busQuery->get()
-            ->map(function ($bus) {
-                return tap($bus, function ($bus) {
-                    // Ensure total_seats is available
-                    $total_seats = $bus->total_seats ?? $bus->busname->total_seats ?? 0;
-
-                    // Calculate booked seats from pre-loaded bookings
-                    $booked_seats = $bus->booking
-                        ->flatMap(function ($booking) {
-                        // Handle comma-separated seats, trim whitespace, and filter valid seats
-                        return array_filter(array_map('trim', explode(',', $booking->seat)));
-                    })
-                        ->unique()
-                        ->count();
-
-                    $bus->booked_seats = $booked_seats;
-                    $bus->remain_seats = $total_seats - $booked_seats;
-
-                    // Ensure remain_seats is not negative
-                    $bus->remain_seats = max(0, $bus->remain_seats);
+            ->when($busClass, function ($query) use ($busClass) {
+                $query->whereHas('bus', function ($busQuery) use ($busClass) {
+                    $busQuery->where('bus_type', $busClass);
                 });
+            })
+            ->get();
+
+        $busList = $schedules
+            ->filter(function ($schedule) use ($searchService, $departureCityName, $arrivalCityName) {
+                if (!$schedule->bus) {
+                    return false;
+                }
+                $route = $schedule->route ?? $schedule->bus->route;
+
+                return $searchService->matchesSearch($schedule, $departureCityName, $arrivalCityName, $route);
+            })
+            ->map(function ($schedule) use ($searchService, $departureCityName, $arrivalCityName, $departure_date) {
+                $bus = clone $schedule->bus;
+                $route = $schedule->route ?? $bus->route;
+                $bus->setRelation('schedule', $schedule);
+                if ($route) {
+                    $bus->setRelation('route', $route);
+                }
+
+                $total_seats = $bus->total_seats ?? $bus->busname->total_seats ?? 0;
+                $bookedList = $searchService->bookedSeatsForSegment(
+                    (int) $bus->id,
+                    $departure_date,
+                    $schedule,
+                    $route,
+                    $departureCityName,
+                    $arrivalCityName,
+                    ['Paid'],
+                    $bus->booking
+                );
+                $booked_seats = count($bookedList);
+
+                $bus->booked_seats = $booked_seats;
+                $bus->remain_seats = max(0, $total_seats - $booked_seats);
+                $bus->matched_via_intermediate = $searchService->isIntermediateMatch($schedule, $departureCityName, $arrivalCityName);
+                $bus->search_from = $departureCityName;
+                $bus->search_to = $arrivalCityName;
+                $bus->segment_price = $searchService->resolveSegmentPrice($schedule, $route, $departureCityName, $arrivalCityName);
+
+                return $bus;
             })
             ->sortBy(fn ($bus) => $bus->schedule->start ?? '99:99')
             ->values();

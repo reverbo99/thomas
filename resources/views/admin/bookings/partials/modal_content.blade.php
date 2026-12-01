@@ -19,13 +19,25 @@
                     <span class="fw-bold">{{ $booking->travel_date }}</span>
                 </div>
                 <div class="d-flex justify-content-between mb-2">
-                    <span class="text-muted">Pickup Point:</span>
+                    <span class="text-muted">{{ __('all.pickup_point') }}:</span>
                     <span class="fw-bold">{{ $booking->pickup_point }}</span>
                 </div>
                 <div class="d-flex justify-content-between mb-2">
-                    <span class="text-muted">Dropoff Point:</span>
-                    <span class="fw-bold">{{ $booking->dropoff_point }}</span>
+                    <span class="text-muted">{{ __('all.dropoff_point') }}:</span>
+                    <span class="fw-bold">{{ $booking->dropping_point }}</span>
                 </div>
+                @if (!empty($booking->boarding_location))
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">{{ __('all.boarding_location_label') }}:</span>
+                        <span class="fw-bold">{{ $booking->boarding_location }}</span>
+                    </div>
+                @endif
+                @if (!empty($booking->alighting_location))
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">{{ __('all.alighting_location_label') }}:</span>
+                        <span class="fw-bold">{{ $booking->alighting_location }}</span>
+                    </div>
+                @endif
                 <div class="d-flex justify-content-between">
                     <span class="text-muted">Seat Number:</span>
                     <span class="fw-bold">{{ $booking->seat }}</span>

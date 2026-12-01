@@ -339,6 +339,8 @@ document.addEventListener('DOMContentLoaded', function () {
             uid: uid,
             pickup: form.querySelector('#pickupPoint_' + uid)?.value || '',
             dropoff: form.querySelector('#dropoffPoint_' + uid)?.value || '',
+            boardingLocation: form.querySelector('#boardingLocation_' + uid)?.value || '',
+            alightingLocation: form.querySelector('#alightingLocation_' + uid)?.value || '',
             routeDistance: form.querySelector('#routeDistance_' + uid)?.value || '',
             droppingPointAmount: form.querySelector('#droppingPointAmount_' + uid)?.value || '',
         };
@@ -353,6 +355,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const uid = state.uid;
         const pickup = form.querySelector('#pickupPoint_' + uid);
         const drop = form.querySelector('#dropoffPoint_' + uid);
+        const boardingInput = form.querySelector('#boardingLocation_' + uid);
+        const alightingInput = form.querySelector('#alightingLocation_' + uid);
         const distanceField = form.querySelector('#routeDistance_' + uid);
         const amountField = form.querySelector('#droppingPointAmount_' + uid);
         const hint = inner.querySelector('#routeDistanceHint_' + uid);
@@ -369,6 +373,16 @@ document.addEventListener('DOMContentLoaded', function () {
             Array.from(drop.options).forEach(function (option) {
                 option.selected = option.value === state.dropoff;
             });
+        }
+
+        if (boardingInput && state.boardingLocation !== undefined) {
+            boardingInput.value = state.boardingLocation;
+            boardingInput.setAttribute('value', state.boardingLocation);
+        }
+
+        if (alightingInput && state.alightingLocation !== undefined) {
+            alightingInput.value = state.alightingLocation;
+            alightingInput.setAttribute('value', state.alightingLocation);
         }
 
         if (distanceField && state.routeDistance) {
@@ -398,6 +412,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 Array.from(select.options).forEach(function (option) {
                     option.selected = option.value === current;
                 });
+            });
+            ['boardingLocation_', 'alightingLocation_'].forEach(function (prefix) {
+                const input = form.querySelector('#' + prefix + uid);
+                if (input) {
+                    input.setAttribute('value', input.value);
+                }
             });
         });
     }
@@ -653,11 +673,34 @@ document.addEventListener('DOMContentLoaded', function () {
                 : null;
         }
 
+        function syncSegmentAmount() {
+            if (!amountField) return;
+            var dropOpt = drop?.options?.[drop.selectedIndex];
+            var pickupOpt = pickup?.options?.[pickup.selectedIndex];
+            var dropAmt = parseFloat(dropOpt?.getAttribute('data-amount') || '0');
+            var pickupAmt = parseFloat(pickupOpt?.getAttribute('data-amount') || '0');
+            var defaultAmt = parseFloat(container.dataset.routeDefaultAmount || amountField.value || '0');
+            var cityFrom = (container.dataset.routeCityFrom || '').trim().toUpperCase();
+            var cityTo = (container.dataset.routeCityTo || '').trim().toUpperCase();
+            var chosenFrom = (pickup?.value || '').trim().toUpperCase();
+            var chosenTo = (drop?.value || '').trim().toUpperCase();
+
+            if (chosenFrom === cityFrom && dropAmt > 0) {
+                amountField.value = dropAmt;
+            } else if (chosenTo === cityTo && pickupAmt > 0) {
+                amountField.value = pickupAmt;
+            } else if (dropAmt > 0) {
+                amountField.value = dropAmt;
+            } else if (defaultAmt > 0) {
+                amountField.value = defaultAmt;
+            }
+        }
+
         if (drop && amountField) {
-            drop.addEventListener('change', function () {
-                var opt = this.options[this.selectedIndex];
-                amountField.value = opt?.getAttribute('data-amount') || amountField.value || '0';
-            });
+            drop.addEventListener('change', syncSegmentAmount);
+        }
+        if (pickup && amountField) {
+            pickup.addEventListener('change', syncSegmentAmount);
         }
 
         pickup?.addEventListener('change', updateDistance);

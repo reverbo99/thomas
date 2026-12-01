@@ -54,6 +54,9 @@
                                 <div class="text-left">
                                     <p class="text-xs text-gray-500">Departure</p>
                                     <p class="font-medium text-gray-700">{{$info['pickup_point'] ?? $car->schedule->from }}</p>
+                                    @if (!empty($info['boarding_location']))
+                                        <p class="text-xs text-gray-500"><i class="fas fa-map-pin mr-1"></i>{{ $info['boarding_location'] }}</p>
+                                    @endif
                                     <p class="text-sm text-gray-600">{{ $time['start'] ?? 'N/A' }}</p>
                                 </div>
                                 <div class="text-center px-4">
@@ -65,6 +68,9 @@
                                 <div class="text-right">
                                     <p class="text-xs text-gray-500">Arrival</p>
                                     <p class="font-medium text-gray-700">{{$info['dropping_point'] ?? $car->schedule->to}}</p>
+                                    @if (!empty($info['alighting_location']))
+                                        <p class="text-xs text-gray-500"><i class="fas fa-map-pin mr-1"></i>{{ $info['alighting_location'] }}</p>
+                                    @endif
                                     <p class="text-sm text-gray-600">{{ $time['end'] ?? 'N/A' }}</p>
                                 </div>
                             </div>

@@ -94,6 +94,31 @@
                             </div>
                         </div>
 
+                        <!-- Passenger boarding / alighting points -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="glass-card p-4 rounded-lg">
+                                <label for="boardingLocation" class="block text-sm font-medium text-gray-700 mb-1">
+                                    <i class="fas fa-bus text-blue-500 mr-2"></i> {{ __('all.boarding_location_label') }}
+                                </label>
+                                <input type="text" id="boardingLocation" name="boarding_location" maxlength="255" required
+                                    value="{{ old('boarding_location') }}"
+                                    placeholder="{{ __('all.boarding_location_placeholder') }}"
+                                    class="text-gray-900 w-full border border-gray-200 rounded-md px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div class="glass-card p-4 rounded-lg">
+                                <label for="alightingLocation" class="block text-sm font-medium text-gray-700 mb-1">
+                                    <i class="fas fa-map-pin text-blue-500 mr-2"></i> {{ __('all.alighting_location_label') }}
+                                </label>
+                                <input type="text" id="alightingLocation" name="alighting_location" maxlength="255" required
+                                    value="{{ old('alighting_location') }}"
+                                    placeholder="{{ __('all.alighting_location_placeholder') }}"
+                                    class="text-gray-900 w-full border border-gray-200 rounded-md px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-600">
+                            <i class="fas fa-info-circle mr-1"></i>{{ __('all.boarding_alighting_note') }}
+                        </p>
+
                         <!-- Distance Display -->
                         <div class="glass-card p-4 rounded-lg">
                             <label for="routeDistanceDisplay" class="block text-sm font-medium text-gray-700 mb-1">

@@ -179,6 +179,14 @@
                                         <p class="text-xs text-secondary mb-0">Seat: {{ $booking['seat'] ?? 'N/A' }}</p>
                                         <p class="text-xs text-secondary mb-0">Pickup:
                                             {{ $booking['pickup_point'] ?? 'N/A' }}</p>
+                                        @if (!empty($booking['boarding_location']))
+                                            <p class="text-xs text-secondary mb-0">Boarding:
+                                                {{ $booking['boarding_location'] }}</p>
+                                        @endif
+                                        @if (!empty($booking['alighting_location']))
+                                            <p class="text-xs text-secondary mb-0">Alighting:
+                                                {{ $booking['alighting_location'] }}</p>
+                                        @endif
                                     </div>
                                 </td>
                                 <td>

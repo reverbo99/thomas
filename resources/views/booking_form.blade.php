@@ -101,6 +101,30 @@
                         </div>
                     </div>
 
+                    <div class="booking-grid booking-grid--2">
+                        <div class="booking-field">
+                            <label for="boardingLocation" class="booking-field__label">
+                                <i class="fas fa-bus" aria-hidden="true"></i>
+                                {{ __('all.boarding_location_label') }}
+                            </label>
+                            <input type="text" class="page-input" id="boardingLocation" name="boarding_location"
+                                maxlength="255" required value="{{ old('boarding_location') }}"
+                                placeholder="{{ __('all.boarding_location_placeholder') }}">
+                        </div>
+                        <div class="booking-field">
+                            <label for="alightingLocation" class="booking-field__label">
+                                <i class="fas fa-map-pin" aria-hidden="true"></i>
+                                {{ __('all.alighting_location_label') }}
+                            </label>
+                            <input type="text" class="page-input" id="alightingLocation" name="alighting_location"
+                                maxlength="255" required value="{{ old('alighting_location') }}"
+                                placeholder="{{ __('all.alighting_location_placeholder') }}">
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500 -mt-1 mb-2">
+                        <i class="fas fa-info-circle mr-1" aria-hidden="true"></i>{{ __('all.boarding_alighting_note') }}
+                    </p>
+
                     <div class="booking-field">
                         <label for="routeDistanceDisplay" class="booking-field__label">
                             <i class="fas fa-arrows-alt-h" aria-hidden="true"></i>

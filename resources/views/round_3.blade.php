@@ -113,6 +113,31 @@
                         </div>
                     </div>
 
+                    <!-- Passenger boarding / alighting points -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-2">
+                        <div>
+                            <label for="boardingLocation" class="block text-sm text-gray-500 mb-1">
+                                <i class="fas fa-bus mr-1"></i> {{ __('all.boarding_location_label') }}
+                            </label>
+                            <input type="text" id="boardingLocation" name="boarding_location" maxlength="255" required
+                                   value="{{ old('boarding_location') }}"
+                                   placeholder="{{ __('all.boarding_location_placeholder') }}"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label for="alightingLocation" class="block text-sm text-gray-500 mb-1">
+                                <i class="fas fa-map-pin mr-1"></i> {{ __('all.alighting_location_label') }}
+                            </label>
+                            <input type="text" id="alightingLocation" name="alighting_location" maxlength="255" required
+                                   value="{{ old('alighting_location') }}"
+                                   placeholder="{{ __('all.alighting_location_placeholder') }}"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500 mb-4">
+                        <i class="fas fa-info-circle mr-1"></i>{{ __('all.boarding_alighting_note') }}
+                    </p>
+
                     <!-- Distance Display -->
                     <div class="mb-4">
                         <label for="routeDistanceDisplay" class="block text-sm text-gray-500 mb-1">

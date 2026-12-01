@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Session;
 use App\Services\DiscountService;
 use App\Services\ExcessLuggageService;
+use App\Services\RouteSearchService;
 use App\Services\FareFormulaService;
 use Illuminate\Validation\Rule;
 
@@ -369,11 +370,14 @@ class VenderController extends Controller
         $date = session()->get('departure_date');
         $car = Bus::with([
             'busname',
-            'route',
-            'schedule' => function ($query) use ($from, $to) {
+            'route.via',
+            'schedule' => function ($query) use ($from, $to, $date) {
                 $query->where('from', $from)->where('to', $to);
+                if ($date) {
+                    $query->where('schedule_date', $date);
+                }
             },
-            'route.points'
+            'route.points.city'
         ])->find($id);
 
         if ($car === null || $car->route === null || $car->schedule === null) {
@@ -384,40 +388,17 @@ class VenderController extends Controller
         }
 
         $time = [
-            'start' => $car->route->route_start,
-            'end' => $car->route->route_end,
+            'start' => $car->schedule->start ?? $car->route->route_start,
+            'end' => $car->schedule->end ?? $car->route->route_end,
         ];
 
         session()->put('time', $time);
 
-        // Initialize a filtered points collection
-        $filteredPoints = collect();
-
-        // Post-process the points if route and schedule exist
-        if ($car->schedule->schedule_date === $date) {
-            $route = $car->route;
-            $schedule = $car->schedule;
-
-            // Filter points based on route and schedule comparison
-            if ($route->from === $schedule->from && $route->to === $schedule->to) {
-                // Keep only points with return = 'no'
-                $filteredPoints = $car->route->points->filter(function ($point) {
-                    return $point->state === 'no';
-                });
-            } elseif ($route->from === $schedule->to && $route->to === $schedule->from) {
-                // Keep only points with return = 'yes'
-                $filteredPoints = $car->route->points->filter(function ($point) {
-                    return $point->state === 'yes';
-                });
-            }
-        } else {
-            // If no valid schedule or date match, use all points
-            $filteredPoints = $car->route->points ?? collect();
-        }
-
-        // Add filtered points as a new attribute to the car object
-        $car->filtered_points = $filteredPoints;
-        apply_booking_filtered_points($car);
+        $searchService = app(RouteSearchService::class);
+        $car->filtered_points = $searchService->directionPoints($car->schedule, $car->route);
+        $searchFrom = request()->query('search_from') ?: ($car->schedule->from ?? null);
+        $searchTo = request()->query('search_to') ?: ($car->schedule->to ?? null);
+        apply_booking_filtered_points($car, $searchFrom, $searchTo);
 
         return view('vender.booking_form', compact('car'));
         //return $car;
@@ -425,12 +406,25 @@ class VenderController extends Controller
 
     public function get_form(Request $request)
     {
+        $request->validate([
+            'boarding_location' => 'nullable|string|max:255',
+            'alighting_location' => 'nullable|string|max:255',
+        ]);
+
         $route = route::find($request->route_id);
         $schedule = Schedule::find($request->schedule_id);
         $cityFrom = $schedule ? $schedule->from : ($route ? $route->from : null);
         $cityTo = $schedule ? $schedule->to : ($route ? $route->to : null);
-        $pickupPoint = $request->pickup_point ?? $cityFrom;
-        $droppingPoint = $request->dropping_point ?? $cityTo;
+        $pickupPoint = $request->pickup_point ?: $cityFrom;
+        $droppingPoint = $request->dropping_point ?: $cityTo;
+        $boardingLocation = trim((string) $request->input('boarding_location', ''));
+        $alightingLocation = trim((string) $request->input('alighting_location', ''));
+        $searchFrom = trim((string) $request->input('search_from', '')) ?: $pickupPoint;
+        $searchTo = trim((string) $request->input('search_to', '')) ?: $droppingPoint;
+        $rawAmount = $request->input('dropping_point_amount');
+        $resolvedAmount = is_numeric($rawAmount) && (float) $rawAmount > 0
+            ? (float) $rawAmount
+            : ($route ? (float) $route->price : 0);
 
         $storedDistance = $route ? (float) ($route->distance ?? 0) : 0.0;
         $routeDistance = \App\Services\RouteDistanceService::resolveForBooking(
@@ -462,12 +456,16 @@ class VenderController extends Controller
             'bus_id' => $request->bus_id,
             'from' => $cityFrom,
             'to' => $cityTo,
+            'search_from' => $searchFrom,
+            'search_to' => $searchTo,
             'schedule_id' => $request->schedule_id,
             'route_id' => $request->route_id,
             'pickup_point' => $pickupPoint,
             'dropping_point' => $droppingPoint,
+            'boarding_location' => $boardingLocation !== '' ? $boardingLocation : null,
+            'alighting_location' => $alightingLocation !== '' ? $alightingLocation : null,
             'travel_date' => $travelDate,
-            'dropping_point_amount' => $request->dropping_point_amount ?? ($route ? $route->price : 0),
+            'dropping_point_amount' => $resolvedAmount,
             'route_distance' => (float) $routeDistance,
         ];
 
@@ -488,31 +486,26 @@ class VenderController extends Controller
         $info = session()->get('booking_form');
         $car = Bus::with([
             'busname',
-            'route',
-            'schedule' => function ($query) use ($travel_date) {
+            'route.via',
+            'route.points',
+            'schedule' => function ($query) use ($travel_date, $booking_form) {
                 $query->where('schedule_date', $travel_date);
-            },
-            'route.points'
-        ])->find($bus_id);
-        $car = Bus::with([
-            'busname',
-            'route',
-            'schedule' => function ($query) use ($travel_date) {
-                $query->where('schedule_date', $travel_date);
+                if (!empty($booking_form['from']) && !empty($booking_form['to'])) {
+                    $query->where('from', $booking_form['from'])->where('to', $booking_form['to']);
+                }
             },
         ])->find($bus_id);
 
-        // Fetch booked seats for the bus and travel date (include Paid, Reserved, and resaved)
-        $booked_seats = Booking::where('bus_id', $bus_id)
-            ->where('travel_date', $travel_date)
-            ->whereIn('payment_status', ['Paid', 'Reserved', 'resaved'])
-            ->pluck('seat') // Get the 'seat' column (comma-separated seat numbers)
-            ->flatMap(function ($seats) {
-                return explode(',', $seats); // Split comma-separated seats into an array
-            })
-            ->unique() // Remove duplicates
-            ->values()
-            ->toArray();
+        // Fetch booked seats for the bus, travel date, and segment
+        $booked_seats = app(RouteSearchService::class)->bookedSeatsForSegment(
+            (int) $bus_id,
+            (string) $travel_date,
+            $car?->schedule,
+            $car?->route,
+            $booking_form['search_from'] ?? ($booking_form['pickup_point'] ?? null),
+            $booking_form['search_to'] ?? ($booking_form['dropping_point'] ?? null),
+            ['Paid', 'Reserved', 'resaved']
+        );
 
         return view('vender.seates', compact('price', 'booked_seats', 'car'));
 
@@ -536,15 +529,17 @@ class VenderController extends Controller
             return redirect()->route('seates.vender')->with('error', __('all.select_at_least_one_seat'));
         }
 
-        $booked = Booking::where('bus_id', $bus_info['bus_id'])
-            ->where('travel_date', $bus_info['travel_date'])
-            ->whereIn('payment_status', ['Paid', 'Reserved', 'resaved'])
-            ->pluck('seat')
-            ->flatMap(fn ($s) => explode(',', $s))
-            ->map(fn ($s) => trim($s))
-            ->unique()
-            ->values()
-            ->toArray();
+        $schedule = !empty($bus_info['schedule_id']) ? Schedule::with('route.via', 'route.points')->find($bus_info['schedule_id']) : null;
+        $route = $schedule?->route ?? (!empty($bus_info['route_id']) ? route::with('via', 'points')->find($bus_info['route_id']) : null);
+        $booked = app(RouteSearchService::class)->bookedSeatsForSegment(
+            (int) $bus_info['bus_id'],
+            (string) $bus_info['travel_date'],
+            $schedule,
+            $route,
+            $bus_info['search_from'] ?? ($bus_info['pickup_point'] ?? null),
+            $bus_info['search_to'] ?? ($bus_info['dropping_point'] ?? null),
+            ['Paid', 'Reserved', 'resaved']
+        );
 
         $alreadyBooked = array_intersect($selected, $booked);
         if (!empty($alreadyBooked)) {
@@ -841,7 +836,9 @@ class VenderController extends Controller
             'bus_id' => $bookingForm['bus_id'],
             'route_id' => $bookingForm['route_id'],
             'pickup_point' => $bookingForm['pickup_point'],
+            'boarding_location' => $bookingForm['boarding_location'] ?? null,
             'dropping_point' => $bookingForm['dropping_point'],
+            'alighting_location' => $bookingForm['alighting_location'] ?? null,
             'travel_date' => $bookingForm['travel_date'],
             'seat' => $bookingForm['seats'],
             'amount' => round($amount),
@@ -1023,7 +1020,9 @@ class VenderController extends Controller
             'bus_id' => $bookingForm['bus_id'],
             'route_id' => $bookingForm['route_id'],
             'pickup_point' => $bookingForm['pickup_point'],
+            'boarding_location' => $bookingForm['boarding_location'] ?? null,
             'dropping_point' => $bookingForm['dropping_point'],
+            'alighting_location' => $bookingForm['alighting_location'] ?? null,
             'travel_date' => $bookingForm['travel_date'],
             'seat' => $bookingForm['seats'],
             'amount' => round($amount),
@@ -1491,6 +1490,11 @@ class VenderController extends Controller
         // Seat payment = reconciled customer total (fare + verified actual luggage + service
         // + insurance). Never customer_paid_total, which keeps the declared/estimated luggage.
         $payment = booking_reconciled_customer_total($booking);
+        $pickupDrop = ($row['pickup_point'] ?? '—') . ' → ' . ($row['dropping_point'] ?? '—');
+        $requestedStops = array_filter([$row['boarding_location'] ?? null, $row['alighting_location'] ?? null]);
+        if (!empty($requestedStops)) {
+            $pickupDrop .= ' (' . implode(' → ', $requestedStops) . ')';
+        }
 
         return [
             'booking_code' => $row['booking_code'],
@@ -1499,7 +1503,7 @@ class VenderController extends Controller
             'bus_number' => $row['bus_number'],
             'travel_date' => $row['travel_date'],
             'seat' => $row['seat'],
-            'pickup_drop' => ($row['pickup_point'] ?? '—') . ' → ' . ($row['dropping_point'] ?? '—'),
+            'pickup_drop' => $pickupDrop,
             'customer_name' => $row['customer_name'],
             'customer_phone' => $row['customer_phone'],
             'payment' => number_format($payment, 2),

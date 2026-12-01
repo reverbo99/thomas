@@ -78,6 +78,12 @@
                         <dt>{{ __('all.selected_seats') }}</dt>
                         <dd>{{ !empty($summary['seats']) ? implode(', ', $summary['seats']) : '—' }}</dd>
                     </div>
+                    @if (!empty($summary['boarding_location']) || !empty($summary['alighting_location']))
+                        <div class="inline-ticket-summary__item">
+                            <dt>{{ __('all.boarding_location_label') }} / {{ __('all.alighting_location_label') }}</dt>
+                            <dd>{{ $summary['boarding_location'] ?? '—' }} → {{ $summary['alighting_location'] ?? '—' }}</dd>
+                        </div>
+                    @endif
                 </dl>
 
                 @if (!empty($summary['passengers']))

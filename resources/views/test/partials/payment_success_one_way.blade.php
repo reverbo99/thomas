@@ -41,6 +41,12 @@
                         <dt>{{ __('all.pickup_point_label') ?? 'Pickup' }} / {{ __('all.dropoff_point_label') ?? 'Drop' }}</dt>
                         <dd>{{ $data->pickup_point ?? 'N/A' }} → {{ $data->dropping_point ?? 'N/A' }}</dd>
                     </div>
+                    @if (!empty($data->boarding_location) || !empty($data->alighting_location))
+                        <div class="payment-result-row">
+                            <dt>{{ __('all.boarding_location_label') }} / {{ __('all.alighting_location_label') }}</dt>
+                            <dd>{{ $data->boarding_location ?? 'N/A' }} → {{ $data->alighting_location ?? 'N/A' }}</dd>
+                        </div>
+                    @endif
                     <div class="payment-result-row">
                         <dt>{{ __('all.travel_date') ?? 'Travel Date' }}</dt>
                         <dd>{{ $data->travel_date }} {{ $data->schedule->start ?? '' }}</dd>

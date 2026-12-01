@@ -36,7 +36,8 @@
                     </div>
                     <div>
                         <label for="via" class="block text-sm font-medium text-gray-700 mb-1">{{ __('vender/route.via') }}</label>
-                        <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 @error('via') border-red-500 @enderror" id="via" name="via" value="{{ old('via') }}" placeholder="{{ __('vender/route.enter_via_location') }}" required aria-label="{{ __('vender/route.via_location') }}">
+                        <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 @error('via') border-red-500 @enderror" id="via" name="via" value="{{ old('via') }}" placeholder="{{ __('vender/route.enter_via_location') }}" required aria-label="{{ __('vender/route.via_location') }}" aria-describedby="via_help">
+                        <p class="mt-1 text-xs text-gray-500" id="via_help">{{ __('vender/route.via_help') }}</p>
                         @error('via')
                             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                         @enderror
@@ -77,6 +78,11 @@
                 </div>
                 <input type="hidden" name="route_id" id="route_id">
                 <input type="hidden" name="bus_id" id="bus_id">
+                <datalist id="citiesDatalist">
+                    @foreach($cities ?? [] as $city)
+                        <option value="{{ $city->name }}"></option>
+                    @endforeach
+                </datalist>
                 <div class="flex justify-end gap-2">
                     <button type="reset" class="px-4 py-2 bg-gray-100 text-gray-600 text-sm font-medium rounded-md hover:bg-gray-200 transition-colors" aria-label="{{ __('vender/route.reset_form_aria') }}">{{ __('vender/route.reset') }}</button>
                     <button type="submit" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors" aria-label="{{ __('vender/route.save_route_aria') }}">{{ __('vender/route.save_route') }}</button>
@@ -119,7 +125,7 @@
 
             const nameCell = row.insertCell(1);
             nameCell.innerHTML = `
-                <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" name="points[${pointCounter}][name]" placeholder="{{ __('vender/route.enter_point_name') }}" required aria-label="{{ __('vender/route.point_name_aria') }}">
+                <input type="text" list="citiesDatalist" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" name="points[${pointCounter}][name]" placeholder="{{ __('vender/route.enter_point_name') }}" required aria-label="{{ __('vender/route.point_name_aria') }}">
             `;
 
             const amountCell = row.insertCell(2);

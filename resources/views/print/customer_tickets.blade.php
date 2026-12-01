@@ -147,6 +147,12 @@
                                     <p class="text-xs font-weight-bold mb-0">{{ $booking['travel_date'] ?? 'N/A' }}</p>
                                     <p class="text-xs text-secondary mb-0">{{ __('customer/myticket.seat') }}: {{ $booking['seat'] ?? 'N/A' }}</p>
                                     <p class="text-xs text-secondary mb-0">{{ $booking['pickup_point'] ?? 'N/A' }}</p>
+                                    @if (!empty($booking['boarding_location']))
+                                        <p class="text-xs text-secondary mb-0">{{ __('all.boarding_location_label') }}: {{ $booking['boarding_location'] }}</p>
+                                    @endif
+                                    @if (!empty($booking['alighting_location']))
+                                        <p class="text-xs text-secondary mb-0">{{ __('all.alighting_location_label') }}: {{ $booking['alighting_location'] }}</p>
+                                    @endif
                                 </td>
                                 <td>
                                     <p class="text-xs font-weight-bold mb-0">{{ $booking['customer_name'] ?? 'N/A' }}</p>

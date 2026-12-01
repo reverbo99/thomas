@@ -238,6 +238,12 @@
                                     <span class="view-booking text-sm" data-id="{{ $booking->id }}">{{ $booking->travel_date ? \Carbon\Carbon::parse($booking->travel_date)->format('d M Y') : __('vender/history.na') }}</span>
                                     <span class="vendor-schedule-date__sub block">{{ __('vender/history.seat') }} {{ $booking->seat ?? __('vender/history.na') }}</span>
                                     <span class="vendor-schedule-date__sub block">{{ $booking->pickup_point ?? '—' }} → {{ $booking->dropping_point ?? '—' }}</span>
+                                    @if (!empty($booking->boarding_location) || !empty($booking->alighting_location))
+                                        <span class="vendor-schedule-date__sub block">
+                                            <i class="fas fa-map-pin"></i>
+                                            {{ $booking->boarding_location ?? '—' }} → {{ $booking->alighting_location ?? '—' }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="font-medium text-sm">{{ $booking->customer_name ?? __('vender/history.na') }}</span>

@@ -53,7 +53,14 @@
                         <tr>
                             <td>{{ $loop->iteration }}</td>
                             <td class="font-semibold font-mono">{{ $book->booking_code }}</td>
-                            <td>{{ $routeLabel }}</td>
+                            <td>
+                                {{ $routeLabel }}
+                                @if (!empty($book->boarding_location) || !empty($book->alighting_location))
+                                    <span class="block text-xs text-gray-500">
+                                        {{ $book->boarding_location ?? '—' }} → {{ $book->alighting_location ?? '—' }}
+                                    </span>
+                                @endif
+                            </td>
                             <td>{{ $currency }} {{ convert_money($book->amount) }}</td>
                             <td>{{ $book->campany->name ?? '—' }}</td>
                             <td>

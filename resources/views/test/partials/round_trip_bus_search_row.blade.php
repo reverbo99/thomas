@@ -36,13 +36,23 @@
     $remainSeats = $bus->remain_seats ?? null;
     $isSoldOut = $remainSeats !== null && (int) $remainSeats === 0;
     $isLowSeats = $remainSeats !== null && (int) $remainSeats > 0 && (int) $remainSeats <= 5;
-    $price = $bus->route->price ?? 0;
+    $price = $bus->segment_price ?? ($bus->route->price ?? 0);
     $scheduleDate = !empty($bus->schedule->schedule_date)
         ? \Carbon\Carbon::parse($bus->schedule->schedule_date)->format('D, M d, Y')
         : null;
-    $inlineFormUrl = round_trip_route('inline_form', ['id' => $bus->id, 'from' => $from, 'to' => $to]);
+    $queryParams = [];
     if (!empty($bus->schedule->schedule_date)) {
-        $inlineFormUrl .= '?departure_date=' . \Carbon\Carbon::parse($bus->schedule->schedule_date)->format('Y-m-d');
+        $queryParams['departure_date'] = \Carbon\Carbon::parse($bus->schedule->schedule_date)->format('Y-m-d');
+    }
+    if (!empty($bus->search_from)) {
+        $queryParams['search_from'] = $bus->search_from;
+    }
+    if (!empty($bus->search_to)) {
+        $queryParams['search_to'] = $bus->search_to;
+    }
+    $inlineFormUrl = round_trip_route('inline_form', ['id' => $bus->id, 'from' => $from, 'to' => $to]);
+    if (!empty($queryParams)) {
+        $inlineFormUrl .= '?' . http_build_query($queryParams);
     }
     $rowKey = 'rt-' . $bus->id . '-' . md5($from . $to . ($bus->schedule->schedule_date ?? ''));
 @endphp
@@ -76,8 +86,14 @@
             </div>
         </div>
 
-        @if ($remainSeats !== null || $scheduleDate)
+        @if ($remainSeats !== null || $scheduleDate || !empty($bus->matched_via_intermediate))
             <p class="home-bus-row__meta">
+                @if (!empty($bus->matched_via_intermediate) && !empty($bus->search_from) && !empty($bus->search_to))
+                    <span class="mr-4 text-xs font-semibold text-blue-700">
+                        <i class="fas fa-route" aria-hidden="true"></i>
+                        {{ __('all.via_intermediate_badge', ['from' => $bus->search_from, 'to' => $bus->search_to]) }}
+                    </span>
+                @endif
                 @if ($scheduleDate)
                     <span class="mr-4"><i class="fas fa-calendar-day" aria-hidden="true"></i> {{ $scheduleDate }}</span>
                 @endif

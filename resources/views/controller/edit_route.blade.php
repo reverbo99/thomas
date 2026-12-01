@@ -64,6 +64,11 @@
                     <button type="reset" class="px-4 py-2 bg-gray-100 text-gray-600 text-sm font-medium rounded-md hover:bg-gray-200 transition-colors" aria-label="{{ __('vender/route.reset_form_aria') }}">{{ __('vender/route.reset') }}</button>
                     <button type="submit" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors" aria-label="{{ __('vender/route.save_route_aria') }}">{{ __('vender/route.save_route') }}</button>
                 </div>
+                <datalist id="citiesDatalist">
+                    @foreach($cities ?? [] as $city)
+                        <option value="{{ $city->name }}"></option>
+                    @endforeach
+                </datalist>
             </form>
         </div>
     </div>
@@ -109,7 +114,7 @@
             const nameCell = row.insertCell(1);
             const inputValue = (point?.point && Number.isInteger(Number(point.point)) && String(point.point).match(/^-?\d+$/)) ? (point?.city?.name ?? '') : (point?.point ?? '');
             nameCell.innerHTML = `
-                <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" name="points[${pointCounter}][name]" value="${inputValue.replace(/"/g, '&quot;')}" placeholder="${routeI18n.enterPointName}" required aria-label="${routeI18n.pointNameAria}">
+                <input type="text" list="citiesDatalist" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" name="points[${pointCounter}][name]" value="${inputValue.replace(/"/g, '&quot;')}" placeholder="${routeI18n.enterPointName}" required aria-label="${routeI18n.pointNameAria}">
             `;
 
             const amountCell = row.insertCell(2);

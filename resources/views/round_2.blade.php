@@ -81,19 +81,43 @@
                         <div class="flex items-center justify-between pt-2 border-t border-gray-100">
                             <div>
                                 <div class="text-xs text-gray-300">{{ __('assistance/booking.from_label') }}</div>
-                                <div class="font-bold text-indigo-600">{{ $currency }} {{ convert_money($bus->schedule->route->price ?? 0) }}</div>
+                                <div class="font-bold text-indigo-600">{{ $currency }} {{ convert_money($bus->segment_price ?? ($bus->schedule?->route?->price ?? 0)) }}</div>
                             </div>
                             <div class="flex items-center space-x-2">
                                 <span class="text-xs text-white">
                                     <i class="fas fa-chair text-yellow-500 mr-1"></i>{{ $bus->remain_seats ?? __('assistance/booking.na') }}
                                 </span>
-                                <a href="{{ route('round.trip.booking_form', ['id' => $bus->id, 'from' => $bus->schedule->from ?? __('assistance/booking.na'), 'to' => $bus->schedule->to ?? __('assistance/booking.na')]) }}"
+                                @php
+                                    $bookingQuery = [];
+                                    if (!empty($bus->search_from)) {
+                                        $bookingQuery['search_from'] = $bus->search_from;
+                                    }
+                                    if (!empty($bus->search_to)) {
+                                        $bookingQuery['search_to'] = $bus->search_to;
+                                    }
+                                    $bookingUrl = route('round.trip.booking_form', [
+                                        'id' => $bus->id,
+                                        'from' => $bus->schedule->from ?? __('assistance/booking.na'),
+                                        'to' => $bus->schedule->to ?? __('assistance/booking.na'),
+                                    ]);
+                                    if (!empty($bookingQuery)) {
+                                        $bookingUrl .= '?' . http_build_query($bookingQuery);
+                                    }
+                                @endphp
+                                <a href="{{ $bookingUrl }}"
                                    class="px-3 py-1 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded text-xs font-medium hover:opacity-90 transition"
                                    onclick="checkCurrency(0, 0, 0)">
                                     {{ __('assistance/booking.book') }}
                                 </a>
                             </div>
                         </div>
+
+                        @if (!empty($bus->matched_via_intermediate) && !empty($bus->search_from) && !empty($bus->search_to))
+                            <p class="mt-2 text-xs font-semibold text-indigo-100">
+                                <i class="fas fa-route mr-1"></i>
+                                {{ __('all.via_intermediate_badge', ['from' => $bus->search_from, 'to' => $bus->search_to]) }}
+                            </p>
+                        @endif
 
                         <!-- Amenities & Policy -->
                         <div class="flex items-center justify-center space-x-4 mt-3 text-xs text-gray-300">

@@ -716,7 +716,8 @@ class AdminController extends Controller
             ->where('campany_id', auth()->user()->campany->id)
             ->whereDoesntHave('point')
             ->get();
-        return view('controller.route', compact('buses'));
+        $cities = City::orderBy('name', 'asc')->get();
+        return view('controller.route', compact('buses', 'cities'));
         //return $buses;
     }
 
@@ -768,9 +769,10 @@ class AdminController extends Controller
         $route = route::with('bus', 'points.city', 'via')
             ->where('id', $id)
             ->first();
+        $cities = City::orderBy('name', 'asc')->get();
 
         //return $route;
-        return view('controller.edit_route', compact('route'));
+        return view('controller.edit_route', compact('route', 'cities'));
     }
 
     public function update(Request $request)
@@ -1770,7 +1772,9 @@ $q->where('id', auth()->user()->campany->id);
             'issue_date' => '',
             'issue_by' => '',
             'pickup_point' => '',
+            'boarding_location' => '',
             'dropping_point' => '',
+            'alighting_location' => '',
             'base_fare' => '0',
             'manifest_discount' => '0',
             'paid_fare' => '0',

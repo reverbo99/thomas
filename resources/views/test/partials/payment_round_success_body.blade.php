@@ -24,6 +24,12 @@
                             <span class="payment-result-row__label">{{ __('all.route') }}</span>
                             <span class="payment-result-row__value">{{ $booking1->pickup_point }} → {{ $booking1->dropping_point }}</span>
                         </div>
+                        @if (!empty($booking1->boarding_location) || !empty($booking1->alighting_location))
+                            <div class="payment-result-row">
+                                <span class="payment-result-row__label">{{ __('all.boarding_location_label') }} / {{ __('all.alighting_location_label') }}</span>
+                                <span class="payment-result-row__value">{{ $booking1->boarding_location ?? 'N/A' }} → {{ $booking1->alighting_location ?? 'N/A' }}</span>
+                            </div>
+                        @endif
                         <div class="payment-result-row">
                             <span class="payment-result-row__label">{{ __('all.travel_date') }}</span>
                             <span class="payment-result-row__value">{{ $booking1->travel_date }}</span>
@@ -62,6 +68,12 @@
                             <span class="payment-result-row__label">{{ __('all.route') }}</span>
                             <span class="payment-result-row__value">{{ $secondFrom }} → {{ $secondTo }}</span>
                         </div>
+                        @if (!empty($booking2->boarding_location) || !empty($booking2->alighting_location))
+                            <div class="payment-result-row">
+                                <span class="payment-result-row__label">{{ __('all.boarding_location_label') }} / {{ __('all.alighting_location_label') }}</span>
+                                <span class="payment-result-row__value">{{ $booking2->boarding_location ?? 'N/A' }} → {{ $booking2->alighting_location ?? 'N/A' }}</span>
+                            </div>
+                        @endif
                         <div class="payment-result-row">
                             <span class="payment-result-row__label">{{ __('all.travel_date') }}</span>
                             <span class="payment-result-row__value">{{ $booking2->travel_date }}</span>
