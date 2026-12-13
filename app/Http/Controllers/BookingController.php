@@ -1060,6 +1060,8 @@ class BookingController extends Controller
             'campany_id' => $bus->campany->id,
             'bus_id' => session()->get('booking_form')['bus_id'],
             'route_id' => session()->get('booking_form')['route_id'],
+            'search_from' => session()->get('booking_form')['search_from'] ?? (session()->get('booking_form')['pickup_point'] ?? null),
+            'search_to' => session()->get('booking_form')['search_to'] ?? (session()->get('booking_form')['dropping_point'] ?? null),
             'pickup_point' => session()->get('booking_form')['pickup_point'],
             'boarding_location' => session()->get('booking_form')['boarding_location'] ?? null,
             'dropping_point' => session()->get('booking_form')['dropping_point'],
@@ -1221,6 +1223,8 @@ class BookingController extends Controller
             'campany_id' => $bus->campany->id,
             'bus_id' => $bookingForm['bus_id'],
             'route_id' => $bookingForm['route_id'],
+            'search_from' => $bookingForm['search_from'] ?? ($bookingForm['pickup_point'] ?? null),
+            'search_to' => $bookingForm['search_to'] ?? ($bookingForm['dropping_point'] ?? null),
             'pickup_point' => $bookingForm['pickup_point'],
             'boarding_location' => $bookingForm['boarding_location'] ?? null,
             'dropping_point' => $bookingForm['dropping_point'],
@@ -1599,7 +1603,8 @@ class BookingController extends Controller
             'route.points.city',
             'bus.booking' => function ($query) use ($departure_date) {
                 $query->where('travel_date', $departure_date)
-                    ->where('payment_status', 'Paid');
+                    ->where('payment_status', 'Paid')
+                    ->with('schedule:id,from,to');
             },
         ])
             ->where('schedule_date', $departure_date)
@@ -1652,8 +1657,16 @@ class BookingController extends Controller
 
                 return $bus;
             })
-            ->sortBy(fn ($bus) => $bus->schedule->start ?? '99:99')
+            ->sortBy(fn ($bus) => sprintf(
+                '%s|%d',
+                $bus->schedule->start ?? '99:99',
+                !empty($bus->matched_via_intermediate) ? 1 : 0
+            ))
             ->values();
+
+        // A bus listed under several schedule legs (e.g. Dar->Dodoma and
+        // Dar->Arusha at the same time) is one departure; show it once.
+        $busList = $searchService->uniqueDepartures($busList);
 
         // Debugging: Uncomment to inspect the data
         //return $busList;

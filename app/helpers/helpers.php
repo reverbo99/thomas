@@ -164,6 +164,16 @@ if (!function_exists('apply_booking_filtered_points')) {
 
         $car->search_from = $searchFrom ? trim($searchFrom) : null;
         $car->search_to = $searchTo ? trim($searchTo) : null;
+
+        // When the passenger searched origin -> intermediate city, the journey is
+        // already fixed by the search. Do not offer intermediate stopping cities
+        // for pickup/dropping; the searched cities are used as-is.
+        $scheduleFrom = $car->schedule->from ?? $car->route->from ?? null;
+        $scheduleTo = $car->schedule->to ?? $car->route->to ?? null;
+        $car->hide_stop_selection = !empty($car->search_from) && !empty($car->search_to)
+            && $searchService->cityMatches($scheduleFrom, $car->search_from)
+            && !$searchService->cityMatches($scheduleTo, $car->search_to);
+
         $car->preselected_pickup = $searchFrom
             ? ($searchService->findMatchingPointValue($car->filtered_points, 1, $searchFrom) ?? trim($searchFrom))
             : null;

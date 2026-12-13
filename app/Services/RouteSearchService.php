@@ -30,7 +30,7 @@ class RouteSearchService
             return [];
         }
 
-        $parts = preg_split('/\s*(?:,|;|->|\|)\s*/', $viaText) ?: [];
+        $parts = preg_split('/\s*(?:,|;|->|→|\||\/)\s*/u', $viaText) ?: [];
         $seen = [];
         $cities = [];
 
@@ -175,14 +175,124 @@ class RouteSearchService
         }
 
         if ($allowPrefix) {
+            // Stop name starts with the searched city ("Arusha bus stand" ~ Arusha).
             foreach ($orderedStops as $idx => $stop) {
                 if ($this->cityMatchesPoint($stop, $placeName)) {
+                    return (int) $idx;
+                }
+            }
+
+            // Searched city is a shortened stop name ("Tanga" ~ "Tanga Mjini").
+            foreach ($orderedStops as $idx => $stop) {
+                if ($this->cityMatchesPoint($placeName, $stop)) {
                     return (int) $idx;
                 }
             }
         }
 
         return null;
+    }
+
+    /**
+     * Map normalized stop names (board/alight points) to an index on the schedule's
+     * ordered city list, so bookings that stored a stop name (e.g. "Mbezi Luis")
+     * can still be placed on the journey.
+     *
+     * Points whose name matches a route city are placed at that city. Other points
+     * fall back to their mode: boarding points belong to the origin side, alighting
+     * points to the destination side.
+     *
+     * @param  array<int, string>  $orderedStops
+     * @return array<string, int>
+     */
+    public function pointStopIndexes(?object $schedule, ?object $route, array $orderedStops): array
+    {
+        if (!$schedule || count($orderedStops) < 2) {
+            return [];
+        }
+
+        $routePoints = collect($route?->points ?? []);
+        $points = $this->directionPoints($schedule, $route)->concat($routePoints);
+        $lastIndex = count($orderedStops) - 1;
+        $map = [];
+
+        foreach ($points as $point) {
+            $displayName = $this->pointDisplayName($point);
+            $key = $this->normalizeCityName($displayName);
+            if ($key === '' || isset($map[$key])) {
+                continue;
+            }
+
+            $idx = $this->indexInOrderedStops($displayName, $orderedStops);
+            $map[$key] = $idx ?? ((int) ($point->point_mode ?? 0) === 2 ? $lastIndex : 0);
+        }
+
+        return $map;
+    }
+
+    /**
+     * Resolve a city or stop name to its position on the schedule's ordered stops.
+     *
+     * @param  array<int, string>  $orderedStops
+     * @param  array<string, int>  $pointIndexes
+     */
+    public function resolvePlaceIndex(?string $place, array $orderedStops, array $pointIndexes = []): ?int
+    {
+        $place = trim((string) $place);
+        if ($place === '' || count($orderedStops) < 2) {
+            return null;
+        }
+
+        $idx = $this->indexInOrderedStops($place, $orderedStops);
+        if ($idx !== null) {
+            return $idx;
+        }
+
+        $exact = $pointIndexes[$this->normalizeCityName($place)] ?? null;
+        if ($exact !== null) {
+            return $exact;
+        }
+
+        // City searched as "Tanga" while the route point is "Tanga stand".
+        foreach ($pointIndexes as $pointName => $pointIdx) {
+            if ($this->cityMatchesPoint($place, $pointName)) {
+                return $pointIdx;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * True when a booking belongs to the opposite travel direction (e.g. a return
+     * trip on the same bus/date) and must not occupy seats on this departure.
+     */
+    public function isOppositeDirectionBooking(object $booking, object $schedule): bool
+    {
+        $bookingSchedule = $booking->schedule ?? null;
+        if (!$bookingSchedule) {
+            return false;
+        }
+
+        return $this->cityMatches($bookingSchedule->from ?? '', $schedule->to ?? '')
+            && $this->cityMatches($bookingSchedule->to ?? '', $schedule->from ?? '');
+    }
+
+    /**
+     * Keep one row per physical departure (bus + date + departure time) so a bus
+     * listed under several schedule legs is not shown twice.
+     */
+    public function uniqueDepartures(iterable $buses): Collection
+    {
+        return collect($buses)->unique(function ($bus) {
+            $schedule = $bus->schedule ?? null;
+
+            return implode('|', [
+                (string) ($bus->id ?? ''),
+                (string) ($schedule?->schedule_date ?? ''),
+                substr((string) ($schedule?->start ?? ''), 0, 5),
+            ]);
+        })->values();
     }
 
     /**
@@ -295,7 +405,9 @@ class RouteSearchService
 
     /**
      * Return unique seat labels that are occupied on the requested segment [segmentFrom -> segmentTo].
-     * Bookings whose endpoints cannot be mapped onto ordered stops safely block the full route.
+     * Bookings that end before the segment starts (e.g. a passenger alighting at a
+     * wayside city) free their seat for the rest of the journey. Bookings whose
+     * endpoints cannot be mapped onto ordered stops safely block the full route.
      *
      * @param  iterable<int, object>|null  $preloadedBookings
      * @param  array<int, string>  $statuses
@@ -316,19 +428,30 @@ class RouteSearchService
                 return (string) ($booking->travel_date ?? '') === $travelDate
                     && in_array((string) ($booking->payment_status ?? ''), $statuses, true);
             })
-            : Booking::where('bus_id', $busId)
+            : Booking::with('schedule:id,from,to')
+                ->where('bus_id', $busId)
                 ->where('travel_date', $travelDate)
                 ->whereIn('payment_status', $statuses)
-                ->get(['seat', 'pickup_point', 'dropping_point', 'travel_date', 'payment_status']);
+                ->get([
+                    'seat',
+                    'pickup_point',
+                    'dropping_point',
+                    'search_from',
+                    'search_to',
+                    'schedule_id',
+                    'travel_date',
+                    'payment_status',
+                ]);
 
         $orderedStops = $schedule ? $this->orderedCitiesForSchedule($schedule, $route) : [];
+        $pointIndexes = $schedule ? $this->pointStopIndexes($schedule, $route, $orderedStops) : [];
         $useSegments = count($orderedStops) >= 2 && !empty($segmentFrom) && !empty($segmentTo);
 
         $reqFromIdx = null;
         $reqToIdx = null;
         if ($useSegments) {
-            $reqFromIdx = $this->indexInOrderedStops($segmentFrom, $orderedStops);
-            $reqToIdx = $this->indexInOrderedStops($segmentTo, $orderedStops);
+            $reqFromIdx = $this->resolvePlaceIndex($segmentFrom, $orderedStops, $pointIndexes);
+            $reqToIdx = $this->resolvePlaceIndex($segmentTo, $orderedStops, $pointIndexes);
             if ($reqFromIdx === null || $reqToIdx === null || $reqFromIdx >= $reqToIdx) {
                 $useSegments = false;
             }
@@ -337,9 +460,21 @@ class RouteSearchService
         $seats = [];
 
         foreach ($bookings as $booking) {
+            if ($schedule && $this->isOppositeDirectionBooking($booking, $schedule)) {
+                continue;
+            }
+
             if ($useSegments) {
-                $bFromIdx = $this->indexInOrderedStops($booking->pickup_point ?? '', $orderedStops);
-                $bToIdx = $this->indexInOrderedStops($booking->dropping_point ?? '', $orderedStops);
+                // Prefer the city pair the passenger searched/bought: pickup and
+                // dropping values may be stop names that do not match route cities.
+                $bFromIdx = $this->resolvePlaceIndex($booking->search_from ?? null, $orderedStops, $pointIndexes);
+                if ($bFromIdx === null) {
+                    $bFromIdx = $this->resolvePlaceIndex($booking->pickup_point ?? '', $orderedStops, $pointIndexes);
+                }
+                $bToIdx = $this->resolvePlaceIndex($booking->search_to ?? null, $orderedStops, $pointIndexes);
+                if ($bToIdx === null) {
+                    $bToIdx = $this->resolvePlaceIndex($booking->dropping_point ?? '', $orderedStops, $pointIndexes);
+                }
 
                 if ($bFromIdx !== null && $bToIdx !== null && $bFromIdx < $bToIdx) {
                     // Half-open intervals [start, end) overlap iff max(start1, start2) < min(end1, end2).

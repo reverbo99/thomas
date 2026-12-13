@@ -598,7 +598,8 @@ class RoundTripController extends Controller
             'route.points.city',
             'bus.booking' => function ($query) use ($departure_date) {
                 $query->where('travel_date', $departure_date)
-                    ->where('payment_status', 'Paid');
+                    ->where('payment_status', 'Paid')
+                    ->with('schedule:id,from,to');
             },
         ])
             ->where('schedule_date', $departure_date)
@@ -615,7 +616,7 @@ class RoundTripController extends Controller
             })
             ->get();
 
-        return $schedules
+        $busList = $schedules
             ->filter(function ($schedule) use ($searchService, $departureCityName, $arrivalCityName) {
                 if (! $schedule->bus) {
                     return false;
@@ -654,8 +655,15 @@ class RoundTripController extends Controller
 
                 return $bus;
             })
-            ->sortBy(fn ($bus) => $bus->schedule->start ?? '99:99')
+            ->sortBy(fn ($bus) => sprintf(
+                '%s|%d',
+                $bus->schedule->start ?? '99:99',
+                !empty($bus->matched_via_intermediate) ? 1 : 0
+            ))
             ->values();
+
+        // One row per physical departure, even when the bus has several schedule legs.
+        return $searchService->uniqueDepartures($busList);
     }
 
     /**
@@ -1608,6 +1616,8 @@ class RoundTripController extends Controller
                 'campany_id' => $bus1->campany->id,
                 'bus_id' => $firstBookingData['bus_id'],
                 'route_id' => $firstBookingData['route_id'],
+                'search_from' => $firstBookingData['search_from'] ?? ($firstBookingData['pickup_point'] ?? null),
+                'search_to' => $firstBookingData['search_to'] ?? ($firstBookingData['dropping_point'] ?? null),
                 'pickup_point' => $firstBookingData['pickup_point'],
                 'boarding_location' => $firstBookingData['boarding_location'] ?? null,
                 'dropping_point' => $firstBookingData['dropping_point'],
@@ -1664,6 +1674,8 @@ class RoundTripController extends Controller
                 'campany_id' => $bus2->campany->id,
                 'bus_id' => $secondBookingData['bus_id'],
                 'route_id' => $secondBookingData['route_id'],
+                'search_from' => $secondBookingData['search_from'] ?? ($secondBookingData['pickup_point'] ?? null),
+                'search_to' => $secondBookingData['search_to'] ?? ($secondBookingData['dropping_point'] ?? null),
                 'pickup_point' => $secondBookingData['pickup_point'],
                 'boarding_location' => $secondBookingData['boarding_location'] ?? null,
                 'dropping_point' => $secondBookingData['dropping_point'],
@@ -2078,6 +2090,8 @@ class RoundTripController extends Controller
             'campany_id' => $bus1->campany->id,
             'bus_id' => $firstBookingData['bus_id'],
             'route_id' => $firstBookingData['route_id'],
+            'search_from' => $firstBookingData['search_from'] ?? ($firstBookingData['pickup_point'] ?? null),
+            'search_to' => $firstBookingData['search_to'] ?? ($firstBookingData['dropping_point'] ?? null),
             'pickup_point' => $firstBookingData['pickup_point'],
             'boarding_location' => $firstBookingData['boarding_location'] ?? null,
             'dropping_point' => $firstBookingData['dropping_point'],
@@ -2124,6 +2138,8 @@ class RoundTripController extends Controller
             'campany_id' => $bus2->campany->id,
             'bus_id' => $secondBookingData['bus_id'],
             'route_id' => $secondBookingData['route_id'],
+            'search_from' => $secondBookingData['search_from'] ?? ($secondBookingData['pickup_point'] ?? null),
+            'search_to' => $secondBookingData['search_to'] ?? ($secondBookingData['dropping_point'] ?? null),
             'pickup_point' => $secondBookingData['pickup_point'],
             'boarding_location' => $secondBookingData['boarding_location'] ?? null,
             'dropping_point' => $secondBookingData['dropping_point'],

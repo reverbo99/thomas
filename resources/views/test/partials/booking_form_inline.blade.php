@@ -46,43 +46,71 @@
             value="{{ $routeDefaultDistance > 1 ? number_format($routeDefaultDistance, 2, '.', '') : '' }}">
         <input type="hidden" name="dropping_point_amount" id="droppingPointAmount_{{ $inlineUid }}" value="{{ $preselectedAmount }}">
 
-        <div class="booking-grid booking-grid--2">
-            <div class="booking-field">
-                <label class="booking-field__label" for="pickupPoint_{{ $inlineUid }}">
-                    <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
-                    {{ __('all.pickup_point_label') }}
-                </label>
-                <select class="page-input inline-select2" id="pickupPoint_{{ $inlineUid }}" name="pickup_point" required>
-                    <option value="">{{ __('all.select_pickup_point_placeholder') }}</option>
-                    @foreach ($car->filtered_points ?? [] as $value)
-                        @if ($value->point_mode == 1)
-                            <option value="{{ $value->point }}" data-amount="{{ $value->amount ?? 0 }}"
-                                {{ strcasecmp((string) $preselectedPickup, (string) $value->point) === 0 ? 'selected' : '' }}>
-                                {{ $value->point }}
-                            </option>
-                        @endif
-                    @endforeach
-                </select>
-            </div>
+        @if (!empty($car->hide_stop_selection))
+            {{-- Origin -> intermediate city: the searched leg is fixed, so do not
+                 offer other stopping cities for pickup/dropping. --}}
+            <div class="booking-grid booking-grid--2">
+                <div class="booking-field">
+                    <label class="booking-field__label">
+                        <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
+                        {{ __('all.from') }}
+                    </label>
+                    <p class="page-input">{{ $car->search_from }}</p>
+                </div>
 
-            <div class="booking-field">
-                <label class="booking-field__label" for="dropoffPoint_{{ $inlineUid }}">
-                    <i class="fas fa-flag-checkered" aria-hidden="true"></i>
-                    {{ __('all.dropoff_point_label') }}
-                </label>
-                <select class="page-input inline-select2" id="dropoffPoint_{{ $inlineUid }}" name="dropping_point" required>
-                    <option value="">{{ __('all.select_dropping_point_placeholder') }}</option>
-                    @foreach ($car->filtered_points ?? [] as $value)
-                        @if ($value->point_mode == 2)
-                            <option value="{{ $value->point }}" data-amount="{{ $value->amount ?? 0 }}"
-                                {{ strcasecmp((string) $preselectedDropping, (string) $value->point) === 0 ? 'selected' : '' }}>
-                                {{ $value->point }}
-                            </option>
-                        @endif
-                    @endforeach
-                </select>
+                <div class="booking-field">
+                    <label class="booking-field__label">
+                        <i class="fas fa-flag-checkered" aria-hidden="true"></i>
+                        {{ __('all.to') }}
+                    </label>
+                    <p class="page-input">{{ $car->search_to }}</p>
+                </div>
             </div>
-        </div>
+            <select id="pickupPoint_{{ $inlineUid }}" name="pickup_point" hidden>
+                <option value="{{ $car->search_from }}" selected>{{ $car->search_from }}</option>
+            </select>
+            <select id="dropoffPoint_{{ $inlineUid }}" name="dropping_point" hidden>
+                <option value="{{ $car->search_to }}" selected>{{ $car->search_to }}</option>
+            </select>
+        @else
+            <div class="booking-grid booking-grid--2">
+                <div class="booking-field">
+                    <label class="booking-field__label" for="pickupPoint_{{ $inlineUid }}">
+                        <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
+                        {{ __('all.pickup_point_label') }}
+                    </label>
+                    <select class="page-input inline-select2" id="pickupPoint_{{ $inlineUid }}" name="pickup_point" required>
+                        <option value="">{{ __('all.select_pickup_point_placeholder') }}</option>
+                        @foreach ($car->filtered_points ?? [] as $value)
+                            @if ($value->point_mode == 1)
+                                <option value="{{ $value->point }}" data-amount="{{ $value->amount ?? 0 }}"
+                                    {{ strcasecmp((string) $preselectedPickup, (string) $value->point) === 0 ? 'selected' : '' }}>
+                                    {{ $value->point }}
+                                </option>
+                            @endif
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="booking-field">
+                    <label class="booking-field__label" for="dropoffPoint_{{ $inlineUid }}">
+                        <i class="fas fa-flag-checkered" aria-hidden="true"></i>
+                        {{ __('all.dropoff_point_label') }}
+                    </label>
+                    <select class="page-input inline-select2" id="dropoffPoint_{{ $inlineUid }}" name="dropping_point" required>
+                        <option value="">{{ __('all.select_dropping_point_placeholder') }}</option>
+                        @foreach ($car->filtered_points ?? [] as $value)
+                            @if ($value->point_mode == 2)
+                                <option value="{{ $value->point }}" data-amount="{{ $value->amount ?? 0 }}"
+                                    {{ strcasecmp((string) $preselectedDropping, (string) $value->point) === 0 ? 'selected' : '' }}>
+                                    {{ $value->point }}
+                                </option>
+                            @endif
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+        @endif
 
         <div class="booking-grid booking-grid--2 mt-3">
             <div class="booking-field">

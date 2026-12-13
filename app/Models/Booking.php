@@ -24,6 +24,8 @@ class Booking extends Model
         'campany_id',
         'bus_id',
         'route_id',
+        'search_from',
+        'search_to',
         'pickup_point',
         'boarding_location',
         'dropping_point',
