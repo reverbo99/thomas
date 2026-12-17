@@ -172,6 +172,35 @@
         </div>
     </section>
 
+    <section class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/80">
+            <h2 class="text-lg font-semibold text-slate-900">{{ __('system.commands.seeders_section') }}</h2>
+            <p class="text-xs text-slate-600 mt-0.5">{!! __('system.commands.seeders_desc', ['cmd' => '<code class="bg-slate-100 px-1 rounded">db:seed --class=... --force</code>']) !!}</p>
+        </div>
+        <div class="p-5">
+            @if(empty($seederFiles))
+                <p class="text-sm text-slate-500">{{ __('system.commands.no_seeder_files') }}</p>
+            @else
+                <form action="{{ route('system.commands.run') }}" method="post" class="flex flex-col sm:flex-row sm:items-end gap-3">
+                    @csrf
+                    <input type="hidden" name="action" value="run_seeder">
+                    <div class="flex-1">
+                        <label for="seeder-file" class="block text-sm font-medium text-slate-700 mb-1">{{ __('system.commands.seeder_select_label') }}</label>
+                        <select id="seeder-file" name="seeder" required class="w-full rounded-lg border border-slate-300 bg-white text-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="" disabled @selected(!old('seeder'))>{{ __('system.commands.seeder_select_placeholder') }}</option>
+                            @foreach($seederFiles as $file)
+                                <option value="{{ $file }}" @selected(old('seeder') === $file)>{{ $file }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <button type="submit" class="inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+                        {{ __('system.commands.run_seeder') }}
+                    </button>
+                </form>
+            @endif
+        </div>
+    </section>
+
     <section class="rounded-xl border border-red-300 dark:border-red-800 bg-red-50/80 dark:bg-red-950/30 shadow-sm overflow-hidden">
         <div class="px-5 py-4 border-b border-red-200 dark:border-red-900/60 bg-red-100/70 dark:bg-red-950/50">
             <h2 class="text-lg font-semibold text-red-900 dark:text-red-100">{{ __('system.commands.purge_section') }}</h2>

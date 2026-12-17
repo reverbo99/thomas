@@ -45,18 +45,27 @@ class ArtisanCommandsController extends Controller
 
         $statusOutput = $this->callArtisan('migrate:status', ['--no-ansi' => true]);
 
+        $seederFiles = collect(File::files(database_path('seeders')))
+            ->map(fn (\SplFileInfo $f) => $f->getFilename())
+            ->filter(fn (string $name) => str_ends_with($name, '.php'))
+            ->sort()
+            ->values()
+            ->all();
+
         return view('system.commands', [
             'migrationFiles' => $migrationFiles,
             'migrateStatusOutput' => $statusOutput['output'],
             'migrateStatusExit' => $statusOutput['exit_code'],
+            'seederFiles' => $seederFiles,
         ]);
     }
 
     public function run(Request $request)
     {
         $request->validate([
-            'action' => ['required', 'string', 'in:'.implode(',', array_merge(array_keys(self::ALLOWED), ['migrate_file']))],
+            'action' => ['required', 'string', 'in:'.implode(',', array_merge(array_keys(self::ALLOWED), ['migrate_file', 'run_seeder']))],
             'migration' => ['nullable', 'string', 'max:255'],
+            'seeder' => ['nullable', 'string', 'max:255'],
             'confirm_phrase' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -71,6 +80,25 @@ class ArtisanCommandsController extends Controller
                     __('system.commands.purge_confirm_mismatch')
                 );
             }
+        }
+
+        if ($action === 'run_seeder') {
+            $filename = basename((string) $request->input('seeder', ''));
+            if (!is_string($filename) || !preg_match('/^[A-Za-z0-9_]+\.php$/', $filename)) {
+                return $this->respond($request, false, 1, 'Invalid seeder filename.');
+            }
+            $fullPath = database_path('seeders/'.$filename);
+            if (!is_file($fullPath)) {
+                return $this->respond($request, false, 1, 'Seeder file not found: '.$filename);
+            }
+
+            $className = pathinfo($filename, PATHINFO_FILENAME);
+            $result = $this->callArtisan('db:seed', [
+                '--class' => 'Database\\Seeders\\'.$className,
+                '--force' => true,
+            ]);
+
+            return $this->respond($request, $result['exit_code'] === 0, $result['exit_code'], $result['output']);
         }
 
         if ($action === 'migrate_file') {
