@@ -419,6 +419,7 @@
         }
     </style>
     @livewireScripts
+    @include('partials.printer_check')
 </body>
 
 </html>

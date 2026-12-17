@@ -106,5 +106,6 @@
     </script>
     @stack('scripts')
     @livewireScripts()
+    @include('partials.printer_check')
 </body>
 </html>

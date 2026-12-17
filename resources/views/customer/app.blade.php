@@ -37,5 +37,6 @@
     <script src="{{ asset('js/customer-portal.js') }}"></script>
     @stack('scripts')
     @livewireScripts()
+    @include('partials.printer_check')
 </body>
 </html>

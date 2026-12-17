@@ -55,5 +55,6 @@
             sidebarOverlay.classList.add('hidden');
         });
     </script>
+    @include('partials.printer_check')
 </body>
 </html>
