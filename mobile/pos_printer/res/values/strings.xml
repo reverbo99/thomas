@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">POS Thermal Printer</string>
+    <string name="service_label">POS Thermal Printer</string>
+    <string name="printer_name">POS Thermal Printer</string>
+    <string name="printer_description">Built-in 58mm thermal printer (iPOS)</string>
+</resources>

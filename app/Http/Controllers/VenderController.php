@@ -1706,6 +1706,13 @@ class VenderController extends Controller
     public function generatePDF($data)
     {
         //return $data;
+        if (should_direct_print()) {
+            return direct_print_response('print.report', [
+                'bookings' => $data,
+                'audience' => 'vendor',
+            ]);
+        }
+
         $pdf = Pdf::loadView('print.report', [
             'bookings' => $data,
             'audience' => 'vendor',
@@ -1755,6 +1762,10 @@ class VenderController extends Controller
 
         if (!$bus) {
             return redirect()->back()->with('error', __('vender/history.bus_not_found_number', ['number' => $data[0]['bus_number']]));
+        }
+
+        if (should_direct_print($request)) {
+            return direct_print_response('print.manifest', ['bookings' => $data, 'bus' => $bus]);
         }
 
         $pdf = Pdf::loadView('print.manifest', ['bookings' => $data, 'bus' => $bus]);

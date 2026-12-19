@@ -12,6 +12,9 @@
             subtitle: 'Please make sure a printer is connected to this device before printing or saving the PDF.',
             checking: 'Checking connected printers…',
             detected: 'Printer detected',
+            androidDetected: 'Android print dialog available',
+            androidHint:
+                'Tap Continue to print, then choose “POS Thermal Printer” in the Android print dialog. On a POS terminal this prints to the built-in 58mm printer.',
             notDetected: 'No printer detected automatically',
             detectedHint: 'A connected device was found. You can continue to print.',
             notDetectedHint:
@@ -160,6 +163,9 @@
 
     function detectPrinters() {
         var result = {
+            android: {
+                isAndroid: /Android/i.test((navigator && navigator.userAgent) || ''),
+            },
             bluetooth: {
                 supported: !!navigator.bluetooth,
                 secure: window.isSecureContext !== false,
@@ -578,8 +584,11 @@
         var btOk = hasConnectedBluetooth(result);
         var usbOk = hasUsbOrSerial(result);
         var detected = btOk || usbOk;
+        var isAndroid = !!(result && result.android && result.android.isAndroid);
 
-        if (detected) {
+        if (isAndroid) {
+            setSummary('ok', T.androidDetected, T.androidHint, false);
+        } else if (detected) {
             setSummary('ok', T.detected, T.detectedHint, false);
         } else {
             setSummary('warn', T.notDetected, T.notDetectedHint, false);
@@ -644,8 +653,8 @@
             renderDevices(els.usbDevices, [], false);
         }
 
-        els.continueBtn.textContent = detected ? T.continuePrint : T.continueAnyway;
-        els.continueBtn.className = 'pc-btn ' + (detected ? 'pc-btn--primary' : 'pc-btn--warn');
+        els.continueBtn.textContent = detected || isAndroid ? T.continuePrint : T.continueAnyway;
+        els.continueBtn.className = 'pc-btn ' + (detected || isAndroid ? 'pc-btn--primary' : 'pc-btn--warn');
     }
 
     function runDetection() {

@@ -2128,6 +2128,10 @@ class SystemController extends Controller
             return redirect()->back()->with('error', __('vender/history.no_booking_data_manifest'));
         }
 
+        if (should_direct_print($request)) {
+            return direct_print_response('print.manifest_all', compact('sections'));
+        }
+
         $pdf = Pdf::loadView('print.manifest_all', compact('sections'));
         $pdf->setPaper('a4', 'landscape');
 
@@ -2194,6 +2198,10 @@ class SystemController extends Controller
             return redirect()->back()->with('error', __('system.messages.no_booking_income_data'));
         }
 
+        if (should_direct_print($request)) {
+            return direct_print_response('print.service_list', ['bookings' => $data]);
+        }
+
         $pdf = Pdf::loadView('print.service_list', ['bookings' => $data]);
         return $pdf->download('service-fees-' . now()->format('Ymd_His') . '.pdf');
     }
@@ -2205,6 +2213,10 @@ class SystemController extends Controller
         $data = $this->resolvePrintBookingRows($request);
         if ($data === null) {
             return redirect()->back()->with('error', __('system.messages.no_booking_income_data'));
+        }
+
+        if (should_direct_print($request)) {
+            return direct_print_response('print.commission_list', ['bookings' => $data]);
         }
 
         $pdf = Pdf::loadView('print.commission_list', ['bookings' => $data]);
@@ -2262,6 +2274,10 @@ class SystemController extends Controller
             $data = [];
         }
         
+        if (should_direct_print()) {
+            return direct_print_response('print.report', ['bookings' => $data]);
+        }
+
         $pdf = Pdf::loadView('print.report', ['bookings' => $data]);
 
         return $pdf->download('income-' . now() . '.pdf');
@@ -2582,6 +2598,10 @@ class SystemController extends Controller
     public function print_recipt2(Request $request)
     {
         $data = json_decode($request->data);
+
+        if (should_direct_print($request)) {
+            return direct_print_response('print.admin', ['data' => $data]);
+        }
 
         $pdf = Pdf::loadView('print.admin', ['data' => $data]);
 

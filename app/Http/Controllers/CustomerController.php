@@ -110,11 +110,17 @@ class CustomerController extends Controller
 
         $data = $bookings->map(fn ($booking) => booking_to_report_row($booking))->all();
 
-        $pdf = Pdf::loadView('print.customer_tickets', [
+        $printData = [
             'bookings' => $data,
             'customerName' => trim((string) ($user->name ?? $user->fname ?? '')) ?: 'Customer',
             'generatedAt' => now(),
-        ]);
+        ];
+
+        if (should_direct_print($request)) {
+            return direct_print_response('print.customer_tickets', $printData);
+        }
+
+        $pdf = Pdf::loadView('print.customer_tickets', $printData);
 
         return $pdf->download('my-tickets-' . now()->format('Y-m-d') . '.pdf');
     }

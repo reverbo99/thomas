@@ -1523,6 +1523,13 @@ $q->where('id', auth()->user()->campany->id);
             $data = [];
         }
         
+        if (should_direct_print()) {
+            return direct_print_response('print.report', [
+                'bookings' => $data,
+                'audience' => 'bus_owner',
+            ]);
+        }
+
         $pdf = Pdf::loadView('print.report', [
             'bookings' => $data,
             'audience' => 'bus_owner',
@@ -1595,6 +1602,17 @@ $q->where('id', auth()->user()->campany->id);
 
         if (empty($sections)) {
             return redirect()->back()->with('error', __('vender/history.no_booking_data_manifest'));
+        }
+
+        if (should_direct_print($request)) {
+            if (count($sections) === 1) {
+                return direct_print_response('print.manifest', [
+                    'bookings' => $sections[0]['bookings'],
+                    'bus' => $sections[0]['bus'],
+                ]);
+            }
+
+            return direct_print_response('print.manifest_all', compact('sections'));
         }
 
         if (count($sections) === 1) {
@@ -1903,6 +1921,10 @@ $q->where('id', auth()->user()->campany->id);
     {
         $data = json_decode($request->data);
 
+        if (should_direct_print($request)) {
+            return direct_print_response('print.bus', ['data' => $data]);
+        }
+
         $pdf = Pdf::loadView('print.bus', ['data' => $data]);
 
         $pdf->setPaper([0, 0, 4 * 72, 7 * 72], 'portrait');
@@ -1914,6 +1936,10 @@ $q->where('id', auth()->user()->campany->id);
     {
         $payload = json_decode($request->data);
         $data = Transaction::with(['user.VenderAccount'])->find($payload->id ?? 0) ?? $payload;
+
+        if (should_direct_print($request)) {
+            return direct_print_response('print.vender', ['data' => $data]);
+        }
 
         $pdf = Pdf::loadView('print.vender', ['data' => $data]);
 
@@ -1963,6 +1989,13 @@ $q->where('id', auth()->user()->campany->id);
         // Everyone else gets the complete, reconciling payment breakdown.
         $hideLuggageAmount = $isBusOwner;
         $hideServiceFee = $isBusOwner;
+
+        if (should_direct_print($request)) {
+            return direct_print_response(
+                'print.service',
+                compact('data', 'hideLuggageAmount', 'hideServiceFee', 'traQrCode', 'serviceQrCode')
+            );
+        }
 
         $pdf = Pdf::loadView(
             'print.service',

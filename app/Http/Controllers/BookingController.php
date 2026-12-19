@@ -1861,6 +1861,10 @@ class BookingController extends Controller
             $data->payment_number = null;
         }
 
+        if (should_direct_print($request)) {
+            return direct_print_response('print.ticket', ['data' => $data]);
+        }
+
         $pdf = Pdf::loadView('print.ticket', ['data' => $data]);
         // 80mm x 180mm receipt (4" x ~7") — half previous height; equal-size side-by-side QRs
         $pdf->setPaper([0, 0, 4 * 72, 7 * 72], 'portrait');

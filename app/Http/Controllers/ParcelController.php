@@ -574,6 +574,10 @@ class ParcelController extends Controller
         $traQrCode = receipt_qr_png_image((string) ($parcel->tra_qr_url ?? ''), 'TRA QR');
         $parcelQrCode = receipt_qr_png_image(trim((string) ($parcel->parcel_number ?? '')) . '|PARCEL', 'Parcel QR');
 
+        if (should_direct_print()) {
+            return direct_print_response('print.parcel_receipt', compact('parcel', 'busCompany', 'busOwnerAccount', 'traQrCode', 'parcelQrCode'));
+        }
+
         $pdf = Pdf::loadView('print.parcel_receipt', compact('parcel', 'busCompany', 'busOwnerAccount', 'traQrCode', 'parcelQrCode'));
         $pdf->setPaper([0, 0, 4 * 72, 9 * 72], 'portrait');
 

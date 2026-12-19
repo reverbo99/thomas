@@ -2475,3 +2475,76 @@ if (!function_exists('receipt_qr_png_image')) {
         return '<img src="data:image/png;base64,' . $png . '" alt="' . e($alt) . '" width="' . $size . '" height="' . $size . '">';
     }
 }
+
+if (!function_exists('should_direct_print')) {
+    /**
+     * Whether a print endpoint should return printable HTML (auto-opening the
+     * browser/Android print dialog) instead of a PDF download.
+     *
+     * Chrome on Android downloads PDFs to the Downloads folder instead of
+     * opening a print dialog, so Android requests print the HTML view directly
+     * via window.print(). Other devices keep the existing PDF download unless
+     * they explicitly pass the "direct" flag.
+     */
+    function should_direct_print(?\Illuminate\Http\Request $request = null): bool
+    {
+        $request = $request ?: request();
+        if (!$request) {
+            return false;
+        }
+
+        if ($request->boolean('direct') || $request->input('direct_print') === '1') {
+            return true;
+        }
+
+        $userAgent = (string) $request->header('User-Agent', '');
+
+        return stripos($userAgent, 'Android') !== false;
+    }
+}
+
+if (!function_exists('direct_print_response')) {
+    /**
+     * Render a print Blade view as HTML and inject a small no-print toolbar
+     * plus an automatic window.print() so Android Chrome opens the system print
+     * dialog (where the built-in POS printer appears) instead of downloading a PDF.
+     */
+    function direct_print_response(string $view, array $data = []): \Illuminate\Http\Response
+    {
+        $html = view($view, $data)->render();
+
+        $toolbar = <<<'HTML'
+<style>
+.pos-direct-toolbar{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;display:flex;gap:12px;justify-content:center;align-items:center;padding:10px 12px;padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px));background:rgba(17,24,39,.94);color:#fff;font-family:Arial,sans-serif;font-size:14px;box-shadow:0 -2px 10px rgba(0,0,0,.25);box-sizing:border-box;}
+.pos-direct-toolbar button{flex:1;max-width:180px;padding:12px 16px;border:0;border-radius:8px;font-size:15px;font-weight:600;background:#2563eb;color:#fff;cursor:pointer;}
+.pos-direct-toolbar button.pos-direct-close{background:#4b5563;}
+@media screen{body{padding-bottom:84px !important;}}
+@media print{.pos-direct-toolbar{display:none !important;}}
+@page{size:80mm 180mm;margin:2mm;}
+</style>
+<div class="pos-direct-toolbar" role="toolbar" aria-label="Print controls">
+  <button type="button" onclick="window.print()">Print</button>
+  <button type="button" class="pos-direct-close" onclick="window.close()">Close</button>
+</div>
+<script>
+(function () {
+  function openPrintDialog() {
+    try { window.focus(); window.print(); } catch (e) {}
+  }
+  function schedule() { setTimeout(openPrintDialog, 500); }
+  if (document.readyState === 'complete') { schedule(); }
+  else { window.addEventListener('load', schedule); }
+})();
+</script>
+HTML;
+
+        $pos = strripos($html, '</body>');
+        if ($pos !== false) {
+            $html = substr($html, 0, $pos) . $toolbar . substr($html, $pos);
+        } else {
+            $html .= $toolbar;
+        }
+
+        return response($html)->header('Content-Type', 'text/html; charset=UTF-8');
+    }
+}

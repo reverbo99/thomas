@@ -407,6 +407,17 @@ class ExcessLuggageController extends Controller
 
         $status = $this->luggage->normalizeStatus($booking);
 
+        if (should_direct_print()) {
+            return direct_print_response('print.excess_luggage_receipt', compact(
+                'booking',
+                'busOwnerAccount',
+                'busCompany',
+                'traQrCode',
+                'luggageQrCode',
+                'status'
+            ));
+        }
+
         $pdf = Pdf::loadView('print.excess_luggage_receipt', compact(
             'booking',
             'busOwnerAccount',
