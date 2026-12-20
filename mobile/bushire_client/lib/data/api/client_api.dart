@@ -350,7 +350,6 @@ class ClientApi {
         'outbound_draft_id': outboundDraftId,
         'return_draft_id': returnDraftId,
       },
-      auth: false,
     );
     return RoundTripQuote.fromJson(asMap(data));
   }

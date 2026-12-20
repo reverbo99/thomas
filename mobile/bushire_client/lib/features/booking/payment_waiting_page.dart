@@ -24,6 +24,7 @@ class PaymentWaitingPage extends StatefulWidget {
     this.preview,
     this.paymentMessage,
     this.instructions,
+    this.treatResavedAsPending = false,
   });
 
   final int bookingId;
@@ -32,6 +33,11 @@ class PaymentWaitingPage extends StatefulWidget {
   final Booking? preview;
   final String? paymentMessage;
   final String? instructions;
+
+  /// When paying an already-resaved ticket by gateway, the server keeps
+  /// `payment_status = resaved` until the callback settles it. Treat that
+  /// status as pending instead of a completed reservation.
+  final bool treatResavedAsPending;
 
   @override
   State<PaymentWaitingPage> createState() => _PaymentWaitingPageState();
@@ -50,7 +56,26 @@ class _PaymentWaitingPageState extends State<PaymentWaitingPage>
     WidgetsBinding.instance.addObserver(this);
     final api = context.read<ClientApi>();
     _controller = PaymentWaitingController(
-      fetchStatus: () => api.bookingStatus(widget.bookingId),
+      fetchStatus: () async {
+        final status = await api.bookingStatus(widget.bookingId);
+        if (widget.treatResavedAsPending && status.isResaved) {
+          return BookingStatus(
+            id: status.id,
+            bookingCode: status.bookingCode,
+            paymentStatus: 'Unpaid',
+            resavedUntil: null,
+            travelDate: status.travelDate,
+            seat: status.seat,
+            bus: status.bus,
+            route: status.route,
+            paymentMethod: status.paymentMethod,
+            amounts: status.amounts,
+            ticketReady: false,
+            booking: status.booking,
+          );
+        }
+        return status;
+      },
     );
     _controller.addListener(_onChange);
     _controller.start();

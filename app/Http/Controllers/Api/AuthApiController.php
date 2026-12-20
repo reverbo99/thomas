@@ -110,6 +110,7 @@ class AuthApiController extends Controller
                     'name' => $user->name,
                     'email' => $user->email,
                     'role' => $user->role,
+                    'phone' => $user->phone ?: $user->contact,
                     'contact' => $user->contact,
                 ],
                 'token' => $token,
@@ -135,6 +136,7 @@ class AuthApiController extends Controller
                     'password' => 'string|required|min:8',
                     'password_confirmation' => 'string|required|same:password',
                     'role' => 'string|required|in:bus_campany,vender,customer,special_hire',
+                    'phone' => 'string|optional|max:20',
                     'contact' => 'string|optional|max:20',
                 ],
                 'available_roles' => ['bus_campany', 'vender', 'customer', 'special_hire'],
@@ -154,6 +156,7 @@ class AuthApiController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
             'role' => 'required|in:bus_campany,vender,customer,special_hire',
+            'phone' => 'nullable|string|max:20',
             'contact' => 'nullable|string|max:20',
         ]);
 
@@ -165,12 +168,22 @@ class AuthApiController extends Controller
             ], 422);
         }
 
+        $phone = trim((string) ($request->input('phone') ?? ''));
+        $contact = trim((string) ($request->input('contact') ?? ''));
+        if ($phone === '') {
+            $phone = $contact;
+        }
+        if ($contact === '') {
+            $contact = $phone;
+        }
+
         $user = User::create([
             'name' => $request->name,
-            'email' => $request->email,
+            'email' => strtolower(trim((string) $request->email)),
             'password' => Hash::make($request->password),
             'role' => $request->role,
-            'contact' => $request->contact,
+            'phone' => $phone !== '' ? $phone : null,
+            'contact' => $contact !== '' ? $contact : null,
             'status' => 'accept',
         ]);
 
@@ -186,6 +199,7 @@ class AuthApiController extends Controller
                     'name' => $user->name,
                     'email' => $user->email,
                     'role' => $user->role,
+                    'phone' => $user->phone ?: $user->contact,
                     'contact' => $user->contact,
                 ],
                 'token' => $token,
@@ -208,6 +222,7 @@ class AuthApiController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'phone' => $user->phone ?: $user->contact,
                 'contact' => $user->contact,
                 'created_at' => $user->created_at,
             ],

@@ -23,6 +23,8 @@ class SearchQuery {
   Map<String, dynamic> toJson() => {
         'departure_city': from.id,
         'arrival_city': to.id,
+        'departure_city_name': from.name,
+        'arrival_city_name': to.name,
         'departure_date': departureDate,
         'bus_class': busClass,
         'passengers': passengers,

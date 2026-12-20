@@ -386,6 +386,7 @@ class _TicketPageState extends State<TicketPage> {
             preview: b,
             paymentMessage: payment.message,
             instructions: payment.instructions,
+            treatResavedAsPending: true,
           ),
         ),
       );

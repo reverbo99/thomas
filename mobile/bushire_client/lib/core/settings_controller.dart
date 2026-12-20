@@ -51,7 +51,8 @@ class SettingsController extends ChangeNotifier {
       _citiesLoaded = true;
       notifyListeners();
     } catch (_) {
-      // Keep previous list (possibly empty); caller decides how to show it.
+      // Keep the previous list and let callers show the error / offer retry.
+      rethrow;
     }
     return _cities;
   }

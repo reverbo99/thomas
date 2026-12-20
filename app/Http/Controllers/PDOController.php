@@ -272,6 +272,40 @@ class PDOController extends Controller
     /**
      * Create DPO transaction token
      */
+    /**
+     * Create a DPO payment link without using redirects/session — used by the stateless client API.
+     * Returns the hosted payment URL or throws on failure.
+     */
+    public function createPaymentLink($amount, $first_name, $last_name, $phone, $email, $order_id = null)
+    {
+        $orderDetails = [
+            'amount' => $amount,
+            'order_id' => $order_id ?? 'ORD-' . now(),
+            'first_name' => $first_name,
+            'last_name' => $last_name,
+            'phone' => $phone,
+            'email' => $email,
+            'redirect_url' => route('dpo.callback'),
+            'back_url' => route('dpo.cancel'),
+        ];
+
+        $tokenResponse = $this->createDPOToken($orderDetails);
+
+        if (is_string($tokenResponse)) {
+            throw new \RuntimeException($tokenResponse);
+        }
+
+        if (is_object($tokenResponse) && isset($tokenResponse->TransToken)) {
+            return $this->paymentUrl . (string) $tokenResponse->TransToken;
+        }
+
+        $message = is_object($tokenResponse) && isset($tokenResponse->ResultExplanation)
+            ? (string) $tokenResponse->ResultExplanation
+            : 'Unknown error creating DPO payment token.';
+
+        throw new \RuntimeException($message);
+    }
+
     private function createDPOToken($orderDetails)
     {
         $xml = '<?xml version="1.0" encoding="utf-8"?>
@@ -432,21 +466,40 @@ class PDOController extends Controller
         }
 
         // Session lost: settle every unpaid leg sharing this DPO transaction token.
-        $roundByRef = (new RoundpaymentController())->settleAllByTransactionRef($transToken, $verifyResponse, 'dpo');
-        if (is_array($roundByRef) && isset($roundByRef['errorMessage'])) {
-            return view('dpo.error', [
-                'message' => $roundByRef['errorMessage'] ?? 'Booking not found',
-                'transactionToken' => $transToken,
-            ]);
-        }
-        if (is_array($roundByRef) && count($roundByRef) >= 2) {
-            session()->forget(['booking1', 'booking2', 'is_round', 'booking_form']);
-            $red = new RedirectController();
-            return $red->showRoundTripBookingStatus($roundByRef[0], $roundByRef[1]);
+        // Client API round-trips store the DPO CompanyRef (xcode) in transaction_ref_id,
+        // while the DPO callback separately carries the TransToken.
+        foreach (array_unique(array_filter([$transToken, $companyRef])) as $ref) {
+            $roundByRef = (new RoundpaymentController())->settleAllByTransactionRef($ref, $verifyResponse, 'dpo');
+            if (is_array($roundByRef) && isset($roundByRef['errorMessage'])) {
+                return view('dpo.error', [
+                    'message' => $roundByRef['errorMessage'] ?? 'Booking not found',
+                    'transactionToken' => $transToken,
+                ]);
+            }
+            if (is_array($roundByRef) && count($roundByRef) >= 2) {
+                session()->forget(['booking1', 'booking2', 'is_round', 'booking_form']);
+                $red = new RedirectController();
+                return $red->showRoundTripBookingStatus($roundByRef[0], $roundByRef[1]);
+            }
         }
 
-        $code = session('booking')->booking_code;
-        $booking = Booking::where('booking_code', $code)->first();
+        $sessionBooking = session('booking');
+        $booking = null;
+        $code = $sessionBooking->booking_code ?? null;
+        if ($code) {
+            $booking = Booking::where('booking_code', $code)->first();
+        }
+        if (!$booking) {
+            foreach (array_unique(array_filter([$companyRef, $transToken, $code])) as $ref) {
+                $booking = Booking::where('booking_code', $ref)
+                    ->orWhere('transaction_ref_id', $ref)
+                    ->first();
+                if ($booking) {
+                    $code = $booking->booking_code;
+                    break;
+                }
+            }
+        }
 
         if (!$booking) {
             Log::error('Booking not found', [

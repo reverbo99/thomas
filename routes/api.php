@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\SpecialHireApiController;
 use App\Http\Controllers\Api\DriverApiController;
 use App\Http\Controllers\Api\CustomerApiController;
+use App\Http\Controllers\Api\ClientTicketingController;
+use App\Http\Controllers\Api\ClientAccountController;
 
 /*
 |--------------------------------------------------------------------------
@@ -34,6 +36,67 @@ Route::prefix('auth')->group(function () {
         Route::post('/logout', [AuthApiController::class, 'logout']);
         Route::post('/logout-all', [AuthApiController::class, 'logoutAll']);
         Route::post('/refresh', [AuthApiController::class, 'refresh']);
+    });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Bus Ticketing Client API Routes (mobile/bushire_client)
+|--------------------------------------------------------------------------
+| Public reference data first; the remaining §12 endpoints are added here
+| as they are implemented.
+|--------------------------------------------------------------------------
+*/
+Route::prefix('client')->group(function () {
+    // Reference data
+    Route::get('/cities', [ClientTicketingController::class, 'cities']);
+    Route::get('/settings', [ClientTicketingController::class, 'settings']);
+    Route::get('/routes/popular', [ClientTicketingController::class, 'popularRoutes']);
+
+    // Search & trip details
+    Route::post('/search', [ClientTicketingController::class, 'search']);
+    Route::get('/trips/{busId}', [ClientTicketingController::class, 'tripDetail'])->whereNumber('busId');
+
+    // Draft, seats, quote
+    Route::post('/trip/context', [ClientTicketingController::class, 'tripContext']);
+    Route::get('/trip/{draftId}/seats', [ClientTicketingController::class, 'seatMap']);
+    Route::post('/trip/{draftId}/seats', [ClientTicketingController::class, 'selectSeats']);
+    Route::post('/trip/{draftId}/quote', [ClientTicketingController::class, 'quote']);
+
+    // Bookings & payment
+    Route::post('/bookings', [ClientTicketingController::class, 'createBooking']);
+    Route::get('/bookings', [ClientTicketingController::class, 'bookings']);
+    Route::get('/bookings/{id}', [ClientTicketingController::class, 'showBooking'])->whereNumber('id');
+    Route::get('/bookings/{id}/status', [ClientTicketingController::class, 'bookingStatus'])->whereNumber('id');
+    Route::post('/bookings/{id}/retry-payment', [ClientTicketingController::class, 'retryPayment'])->whereNumber('id');
+    Route::get('/bookings/{id}/ticket.pdf', [ClientTicketingController::class, 'ticketPdf'])->whereNumber('id');
+    Route::post('/bookings/{id}/cancel', [ClientTicketingController::class, 'cancelBooking'])->whereNumber('id');
+    Route::post('/bookings/{id}/refund-request', [ClientTicketingController::class, 'refundRequest'])->whereNumber('id');
+    Route::post('/bookings/{id}/rebook', [ClientTicketingController::class, 'rebook'])->whereNumber('id');
+    Route::get('/bookings/{id}/transfer/options', [ClientTicketingController::class, 'transferOptions'])->whereNumber('id');
+    Route::post('/bookings/{id}/transfer', [ClientTicketingController::class, 'transfer'])->whereNumber('id');
+    Route::post('/bookings/{id}/pay-resaved', [ClientTicketingController::class, 'payResaved'])->whereNumber('id');
+    Route::post('/bookings/{id}/cancel-resaved', [ClientTicketingController::class, 'cancelResaved'])->whereNumber('id');
+
+    // Guest session & booking lookup
+    Route::post('/guest/session', [ClientAccountController::class, 'guestSession']);
+    Route::post('/guest/lookup/request', [ClientAccountController::class, 'lookupRequest']);
+    Route::post('/guest/lookup/verify', [ClientAccountController::class, 'lookupVerify']);
+    Route::post('/guest/lookup/resend', [ClientAccountController::class, 'lookupResend']);
+
+    // Round trips
+    Route::post('/round-trips/quote', [ClientAccountController::class, 'roundTripQuote']);
+    Route::post('/round-trips/bookings', [ClientAccountController::class, 'roundTripBookings']);
+    Route::get('/round-trips/{b1}/{b2}/status', [ClientAccountController::class, 'roundTripStatus'])
+        ->whereNumber('b1')
+        ->whereNumber('b2');
+
+    // Account (authenticated)
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/profile', [ClientAccountController::class, 'profile']);
+        Route::put('/profile', [ClientAccountController::class, 'updateProfile']);
+        Route::post('/profile/password', [ClientAccountController::class, 'changePassword']);
+        Route::get('/wallet', [ClientAccountController::class, 'wallet']);
     });
 });
 

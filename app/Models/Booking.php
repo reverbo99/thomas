@@ -89,6 +89,7 @@ class Booking extends Model
         'system_service_fee',
         'discount',
         'discount_amount',
+        'wallet_applied',
         'distance',
         'busFee',
         'tra_status',

@@ -1367,7 +1367,7 @@ class BookingController extends Controller
             }
 
             // Check for duplicate processing
-            if ($booking->payment_status !== 'Unpaid') {
+            if (!in_array($booking->payment_status, ['Unpaid', 'resaved'], true)) {
                 Log::channel('tigo')->warning('Booking already processed', ['transaction_ref_id' => $transactionRefId]);
                 return response()->json(['status' => 'received'], 200);
             }

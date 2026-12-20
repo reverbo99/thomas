@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
+import '../../core/settings_controller.dart';
 import '../../core/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui_errors.dart';
@@ -112,9 +113,30 @@ class _RebookPageState extends State<RebookPage> {
   Future<void> _chooseTrip() async {
     setState(() => _error = null);
     final b = widget.booking;
+    final settings = context.read<SettingsController>();
+    var cities = settings.cities;
+    if (cities.isEmpty) {
+      try {
+        cities = await settings.loadCities();
+      } catch (_) {
+        cities = const [];
+      }
+    }
+    if (!mounted) return;
+
+    City resolveCity(String name) {
+      final needle = name.trim().toLowerCase();
+      for (final c in cities) {
+        if (c.name.trim().toLowerCase() == needle) return c;
+      }
+      return City(id: 0, name: name);
+    }
+
+    final fromName = b.route.from.isEmpty ? 'From' : b.route.from;
+    final toName = b.route.to.isEmpty ? 'To' : b.route.to;
     final query = SearchQuery(
-      from: City(id: 0, name: b.route.from.isEmpty ? 'From' : b.route.from),
-      to: City(id: 0, name: b.route.to.isEmpty ? 'To' : b.route.to),
+      from: resolveCity(fromName),
+      to: resolveCity(toName),
       departureDate: _fmt(_date),
       passengers: _seatCount,
     );
