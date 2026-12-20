@@ -1,5 +1,7 @@
 # Customer App Integration Guide - Special Hire Booking
 
+> **Note:** For the current API (pay-first payment intent flow, legacy deposit/balance flow, base URL `https://ticket.hisgc.net`, and client-app structure) see [docs/SPECIAL_HIRE_APP_API.md](docs/SPECIAL_HIRE_APP_API.md) and [docs/CLIENT_APPS_GUIDE.md](docs/CLIENT_APPS_GUIDE.md).
+
 ## Overview
 The customer app is responsible for calculating the total booking amount based on distance and price per km, then sending it to the server.
 

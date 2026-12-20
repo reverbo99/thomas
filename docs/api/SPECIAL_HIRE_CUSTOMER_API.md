@@ -1,5 +1,7 @@
 # Special Hire Customer API Documentation
 
+> **Note:** This document is partly superseded by [../SPECIAL_HIRE_APP_API.md](../SPECIAL_HIRE_APP_API.md), which reflects the current pay-first flow (`prepare-payment` → `payment-intents/{id}/sync`), legacy deposit/balance endpoints, tracking, transfer, refund and receipts.
+
 **Base URL:** `/api/special-hire/customer`
 
 **Authentication:** Bearer Token (Laravel Sanctum)
