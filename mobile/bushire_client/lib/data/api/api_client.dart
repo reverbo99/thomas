@@ -5,8 +5,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
 import '../../core/config/api_config.dart';
+import '../../core/network/trusted_roots.dart';
 import '../../core/strings.dart';
 import 'api_exception.dart';
 
@@ -31,11 +33,28 @@ class ApiClient {
     TokenReader? lookupTokenReader,
     this.onUnauthorized,
     this.timeout = const Duration(seconds: 20),
-  })  : _http = httpClient ?? http.Client(),
+  })  : _http = httpClient ?? _createDefaultClient(),
         baseUrl = baseUrl ?? ApiConfig.root,
         _tokenReader = tokenReader,
         _guestTokenReader = guestTokenReader,
         _lookupTokenReader = lookupTokenReader;
+
+  /// Builds the production HTTP client with system roots plus the public
+  /// SSL.com root used by `ticket.hisgc.net`, so devices with older trust
+  /// stores can complete the TLS handshake.
+  static http.Client _createDefaultClient() {
+    final context = SecurityContext(withTrustedRoots: true);
+    try {
+      context.setTrustedCertificatesBytes(
+        utf8.encode(sslComTlsRsaRootCa2022Pem),
+      );
+    } catch (e) {
+      // If the root is already present (or cannot be parsed), fall back to the
+      // system trust store only.
+      developer.log('Could not add extra root certificate: $e', name: 'ApiClient');
+    }
+    return IOClient(HttpClient(context: context));
+  }
 
   final http.Client _http;
   final String baseUrl;

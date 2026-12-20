@@ -31,9 +31,11 @@ abstract final class ClientEndpoints {
   static const lookupVerify = '$prefix/guest/lookup/verify';
   static const lookupResend = '$prefix/guest/lookup/resend';
 
-  static const register = '$prefix/register';
-  static const login = '$prefix/login';
-  static const logout = '$prefix/logout';
+  // Account auth lives on the existing `/api/auth/*` API (already deployed).
+  static const register = '/api/auth/register';
+  static const login = '/api/auth/login';
+  static const logout = '/api/auth/logout';
+  static const authUser = '/api/auth/user';
   static const profile = '$prefix/profile';
   static const profilePassword = '$prefix/profile/password';
   static const wallet = '$prefix/wallet';

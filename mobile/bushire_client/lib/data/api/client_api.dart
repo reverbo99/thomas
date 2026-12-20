@@ -272,6 +272,8 @@ class ClientApi {
         'name': name.trim(),
         'email': email.trim(),
         'phone': phone.trim(),
+        'contact': phone.trim(),
+        'role': 'customer',
         'password': password,
         'password_confirmation': passwordConfirmation,
       },
@@ -303,7 +305,7 @@ class ClientApi {
   }
 
   Future<UserModel> profile() async {
-    final data = await _api.get(ClientEndpoints.profile);
+    final data = await _api.get(ClientEndpoints.authUser);
     final map = asMap(data);
     final userMap = map['user'] is Map ? asMap(map['user']) : map;
     return UserModel.fromJson(userMap);
