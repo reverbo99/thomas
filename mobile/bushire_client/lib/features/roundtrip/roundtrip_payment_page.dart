@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/session_controller.dart';
 import '../../core/format.dart';
+import '../../core/payment_methods.dart';
 import '../../core/phone.dart';
 import '../../core/settings_controller.dart';
 import '../../core/strings.dart';
@@ -18,6 +19,7 @@ import '../../data/models/trip_result.dart';
 import '../../widgets/app_gradient_background.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/primary_button.dart';
+import '../../widgets/test_mode_notice.dart';
 import '../account/login_page.dart';
 import '../booking/booking_flow_controller.dart';
 import 'roundtrip_ticket_page.dart';
@@ -52,6 +54,15 @@ class _RoundTripPaymentPageState extends State<RoundTripPaymentPage> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // Pick up an admin test-mode toggle without restarting the app.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<SettingsController>().load(force: true);
+    });
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialised) return;
@@ -81,43 +92,17 @@ class _RoundTripPaymentPageState extends State<RoundTripPaymentPage> {
     ClientSettings settings,
     bool isCustomer,
     num walletBalance,
-  ) {
-    final raw = settings.paymentMethods(isCustomer: isCustomer);
-    final out = <String>[];
-    for (final m in raw) {
-      final key = m.toLowerCase().trim();
-      if (!isCustomer && (key == 'wallet' || key == 'cash' || key == 'resave')) {
-        continue;
-      }
-      if (key == 'wallet' && walletBalance <= 0) continue;
-      if (!out.contains(key)) out.add(key);
-    }
-    return out;
-  }
+  ) =>
+      PaymentMethods.available(
+        settings,
+        isCustomer: isCustomer,
+        walletBalance: walletBalance,
+      );
 
-  bool _needsPhone(String method) =>
-      method == 'clickpesa' || method == 'mixx' || method == 'airtel';
+  bool _needsPhone(String method) => PaymentMethods.needsPhone(method);
 
-  String _methodLabel(String method, {num walletBalance = 0}) {
-    switch (method) {
-      case 'clickpesa':
-        return 'ClickPesa';
-      case 'mixx':
-        return 'Mixx by Yas';
-      case 'dpo':
-        return 'DPO';
-      case 'airtel':
-        return 'Airtel Money';
-      case 'wallet':
-        return 'Wallet (${AppFormat.tzs(walletBalance)})';
-      case 'cash':
-        return AppStrings.payCash;
-      case 'resave':
-        return AppStrings.resavePayLater;
-      default:
-        return method;
-    }
-  }
+  String _methodLabel(String method, {num walletBalance = 0}) =>
+      PaymentMethods.label(method, walletBalance: walletBalance);
 
   Future<void> _openLogin() async {
     final ok = await Navigator.of(context).push<bool>(
@@ -162,11 +147,18 @@ class _RoundTripPaymentPageState extends State<RoundTripPaymentPage> {
       _error = null;
     });
     try {
+      final settings = context.read<SettingsController>().settings;
+      final isCustomer = context.read<SessionController>().isLoggedIn;
+      final wireMethod = PaymentMethods.wireMethod(
+        settings,
+        method,
+        isCustomer: isCustomer,
+      );
       final body = <String, dynamic>{
         'round_trip_token': widget.quote.roundTripToken,
         'contactNumber': contactNumber,
         if (email.isNotEmpty) 'contactEmail': email,
-        'payment_method': method,
+        'payment_method': wireMethod,
         if (paymentContact != null) 'payment_contact': paymentContact,
         if (method == 'resave') 'resave_ticket': 1,
       };
@@ -217,6 +209,10 @@ class _RoundTripPaymentPageState extends State<RoundTripPaymentPage> {
       );
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (method == PaymentMethods.testMode && e.statusCode == 422) {
+        await context.read<SettingsController>().load(force: true);
+        if (!mounted) return;
+      }
       final fieldMsg = e.errors?.values
               .expand((l) => l)
               .where((m) => m.trim().isNotEmpty)
@@ -294,6 +290,10 @@ class _RoundTripPaymentPageState extends State<RoundTripPaymentPage> {
                         ),
                       ),
                     ),
+                    if (settings.testMode) ...[
+                      const SizedBox(height: 12),
+                      const TestModeNotice(),
+                    ],
                     if (_error != null) ...[
                       const SizedBox(height: 12),
                       ErrorBanner(
@@ -301,7 +301,7 @@ class _RoundTripPaymentPageState extends State<RoundTripPaymentPage> {
                         onDismiss: () => setState(() => _error = null),
                       ),
                     ],
-                    if (!session.isLoggedIn) ...[
+                    if (!session.isLoggedIn && !settings.testMode) ...[
                       const SizedBox(height: 12),
                       Card(
                         color: AppColors.brandSoft,
@@ -360,7 +360,11 @@ class _RoundTripPaymentPageState extends State<RoundTripPaymentPage> {
                             ),
                             subtitle: m == 'resave'
                                 ? const Text(AppStrings.resaveHint)
-                                : null,
+                                : m == PaymentMethods.testMode
+                                    ? const Text(
+                                        'No real money will be charged',
+                                      )
+                                    : null,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                               side: BorderSide(
@@ -398,11 +402,13 @@ class _RoundTripPaymentPageState extends State<RoundTripPaymentPage> {
                   ),
                 ),
                 child: PrimaryButton(
-                  label: selected == 'resave'
-                      ? AppStrings.resavePayLater
-                      : selected == 'wallet'
-                          ? AppStrings.payWithWallet
-                          : AppStrings.payNow,
+                  label: selected == PaymentMethods.testMode
+                      ? 'Complete test payment'
+                      : selected == 'resave'
+                          ? AppStrings.resavePayLater
+                          : selected == 'wallet'
+                              ? AppStrings.payWithWallet
+                              : AppStrings.payNow,
                   isLoading: _submitting,
                   onPressed: (_submitting || selected == null) ? null : _pay,
                 ),

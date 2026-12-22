@@ -77,8 +77,8 @@ class ClientTicketingController extends Controller
                 'foreign' => (float) ($setting->international ?? 0),
             ],
             'payment_methods' => [
-                'guest' => ClientPaymentService::GATEWAY_METHODS,
-                'customer' => ClientPaymentService::CUSTOMER_METHODS,
+                'guest' => ClientPaymentService::methodsFor(false),
+                'customer' => ClientPaymentService::methodsFor(true),
             ],
             'test_mode' => Setting::isTestMode(),
             'clickpesa' => [
@@ -687,7 +687,7 @@ class ClientTicketingController extends Controller
         $user = $this->resolveUser($request);
         $isCustomer = $user && strtolower((string) $user->role) === 'customer';
         $method = strtolower(trim((string) $request->input('payment_method')));
-        $allowedMethods = $isCustomer ? ClientPaymentService::CUSTOMER_METHODS : ClientPaymentService::GATEWAY_METHODS;
+        $allowedMethods = ClientPaymentService::methodsFor($isCustomer);
         if (!in_array($method, $allowedMethods, true)) {
             if (in_array($method, ['wallet', 'cash', 'resave'], true)) {
                 $message = $user && !$isCustomer
@@ -917,7 +917,7 @@ class ClientTicketingController extends Controller
             && $booking->user_id !== null
             && (int) $booking->user_id === (int) $user->id;
         $method = strtolower(trim((string) $request->input('payment_method')));
-        $allowed = $isOwnerCustomer ? ClientPaymentService::CUSTOMER_METHODS : ClientPaymentService::GATEWAY_METHODS;
+        $allowed = ClientPaymentService::methodsFor($isOwnerCustomer);
         if (!in_array($method, $allowed, true)) {
             return $this->fail('Invalid payment method for this booking.', 422);
         }
@@ -1503,7 +1503,7 @@ class ClientTicketingController extends Controller
         if ($method === 'resave') {
             return $this->fail('This ticket is already resaved.', 422);
         }
-        $allowed = $isOwnerCustomer ? ClientPaymentService::CUSTOMER_METHODS : ClientPaymentService::GATEWAY_METHODS;
+        $allowed = ClientPaymentService::methodsFor($isOwnerCustomer);
         if (!in_array($method, $allowed, true)) {
             if (!$isOwnerCustomer && in_array($method, ['wallet', 'cash'], true)) {
                 return $this->fail('Please sign in with a customer account to use this payment method.', 422);

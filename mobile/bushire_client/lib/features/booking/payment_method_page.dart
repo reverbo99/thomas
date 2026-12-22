@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/session_controller.dart';
 import '../../core/format.dart';
+import '../../core/payment_methods.dart';
 import '../../core/phone.dart';
 import '../../core/settings_controller.dart';
 import '../../core/strings.dart';
@@ -16,6 +17,7 @@ import '../../data/models/client_settings.dart';
 import '../../widgets/app_gradient_background.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/primary_button.dart';
+import '../../widgets/test_mode_notice.dart';
 import '../account/login_page.dart';
 import '../mine/ticket_page.dart';
 import 'booking_flow_controller.dart';
@@ -37,6 +39,16 @@ class _PaymentMethodPageState extends State<PaymentMethodPage> {
   bool _submitting = false;
   bool _initialised = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Refresh settings so an admin test-mode toggle takes effect without
+    // restarting the app.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<SettingsController>().load(force: true);
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -63,48 +75,22 @@ class _PaymentMethodPageState extends State<PaymentMethodPage> {
     ClientSettings settings,
     bool isCustomer,
     num walletBalance,
-  ) {
-    final raw = settings.paymentMethods(isCustomer: isCustomer);
-    final out = <String>[];
-    for (final m in raw) {
-      final key = m.toLowerCase().trim();
-      if (!isCustomer && (key == 'wallet' || key == 'cash' || key == 'resave')) {
-        continue;
-      }
-      if (key == 'wallet' && walletBalance <= 0) continue;
-      if (!out.contains(key)) out.add(key);
-    }
-    return out;
-  }
+  ) =>
+      PaymentMethods.available(
+        settings,
+        isCustomer: isCustomer,
+        walletBalance: walletBalance,
+      );
 
-  bool _needsPhone(String method) =>
-      method == 'clickpesa' || method == 'mixx' || method == 'airtel';
+  bool _needsPhone(String method) => PaymentMethods.needsPhone(method);
 
-  String _methodLabel(String method, {num walletBalance = 0}) {
-    switch (method) {
-      case 'clickpesa':
-        return 'ClickPesa';
-      case 'mixx':
-        return 'Mixx by Yas';
-      case 'dpo':
-        return 'DPO';
-      case 'airtel':
-        return 'Airtel Money';
-      case 'wallet':
-        return 'Wallet (${AppFormat.tzs(walletBalance)})';
-      case 'cash':
-        return AppStrings.payCash;
-      case 'resave':
-        return AppStrings.resavePayLater;
-      default:
-        return method.isEmpty
-            ? method
-            : method[0].toUpperCase() + method.substring(1);
-    }
-  }
+  String _methodLabel(String method, {num walletBalance = 0}) =>
+      PaymentMethods.label(method, walletBalance: walletBalance);
 
   IconData _methodIcon(String method) {
     switch (method) {
+      case PaymentMethods.testMode:
+        return Icons.science_outlined;
       case 'clickpesa':
         return Icons.account_balance_wallet_outlined;
       case 'mixx':
@@ -155,8 +141,15 @@ class _PaymentMethodPageState extends State<PaymentMethodPage> {
       _error = null;
     });
     try {
+      final settings = context.read<SettingsController>().settings;
+      final isCustomer = context.read<SessionController>().isLoggedIn;
+      final wireMethod = PaymentMethods.wireMethod(
+        settings,
+        method,
+        isCustomer: isCustomer,
+      );
       final result = await widget.flow.createBooking(
-        paymentMethod: method,
+        paymentMethod: wireMethod,
         paymentContact: contact,
         resaveTicket: method == 'resave',
       );
@@ -208,6 +201,10 @@ class _PaymentMethodPageState extends State<PaymentMethodPage> {
       );
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (method == PaymentMethods.testMode && e.statusCode == 422) {
+        await context.read<SettingsController>().load(force: true);
+        if (!mounted) return;
+      }
       final fieldMsg = e.errors?.values
               .expand((l) => l)
               .where((m) => m.trim().isNotEmpty)
@@ -284,6 +281,10 @@ class _PaymentMethodPageState extends State<PaymentMethodPage> {
                         ),
                       ),
                     ),
+                    if (settings.testMode) ...[
+                      const SizedBox(height: 12),
+                      const TestModeNotice(),
+                    ],
                     if (_error != null) ...[
                       const SizedBox(height: 12),
                       ErrorBanner(
@@ -291,7 +292,7 @@ class _PaymentMethodPageState extends State<PaymentMethodPage> {
                         onDismiss: () => setState(() => _error = null),
                       ),
                     ],
-                    if (!session.isLoggedIn) ...[
+                    if (!session.isLoggedIn && !settings.testMode) ...[
                       const SizedBox(height: 12),
                       Card(
                         color: AppColors.brandSoft,
@@ -342,7 +343,11 @@ class _PaymentMethodPageState extends State<PaymentMethodPage> {
                               m,
                               walletBalance: wallet.balance,
                             ),
-                            subtitle: m == 'resave' ? AppStrings.resaveHint : null,
+                            subtitle: m == 'resave'
+                                ? AppStrings.resaveHint
+                                : m == PaymentMethods.testMode
+                                    ? 'No real money will be charged'
+                                    : null,
                             selected: selected == m,
                             onTap: _submitting
                                 ? null
@@ -380,11 +385,13 @@ class _PaymentMethodPageState extends State<PaymentMethodPage> {
                   ),
                 ),
                 child: PrimaryButton(
-                  label: selected == 'resave'
-                      ? AppStrings.resavePayLater
-                      : selected == 'wallet'
-                          ? AppStrings.payWithWallet
-                          : AppStrings.payNow,
+                  label: selected == PaymentMethods.testMode
+                      ? 'Complete test payment'
+                      : selected == 'resave'
+                          ? AppStrings.resavePayLater
+                          : selected == 'wallet'
+                              ? AppStrings.payWithWallet
+                              : AppStrings.payNow,
                   isLoading: _submitting,
                   onPressed:
                       (_submitting || selected == null) ? null : _pay,

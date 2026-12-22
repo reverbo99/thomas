@@ -30,14 +30,35 @@ class ClientPaymentService
     public const GATEWAY_METHODS = ['clickpesa', 'mixx', 'dpo', 'airtel'];
     public const CUSTOMER_METHODS = ['clickpesa', 'mixx', 'dpo', 'airtel', 'wallet', 'cash', 'resave'];
 
+    /**
+     * Payment methods the client API accepts for the current settings.
+     * `test_mode` is only exposed while the admin test-mode flag is enabled.
+     */
+    public static function methodsFor(bool $isCustomer): array
+    {
+        $methods = $isCustomer ? self::CUSTOMER_METHODS : self::GATEWAY_METHODS;
+        if (Setting::isTestMode()) {
+            array_unshift($methods, 'test_mode');
+        }
+        return $methods;
+    }
+
     public function startSingle(Booking $booking, string $method, ?string $phone = null): array
     {
         $method = strtolower(trim($method));
         $phone = $phone ?: $booking->customer_phone;
         $email = $booking->customer_email ?: '';
         $name = $booking->customer_name ?: 'Customer';
+        $testMode = Setting::isTestMode();
 
-        if (!in_array($method, self::CUSTOMER_METHODS, true)) {
+        $allowed = self::CUSTOMER_METHODS;
+        if ($testMode) {
+            $allowed[] = 'test_mode';
+        }
+        if (!in_array($method, $allowed, true)) {
+            if ($method === 'test_mode') {
+                throw new RuntimeException('Test mode is not enabled.');
+            }
             throw new RuntimeException(__('all.invalid_payment_method') ?: 'Invalid payment method.');
         }
 
@@ -45,8 +66,7 @@ class ClientPaymentService
             return $this->markResavedSingle($booking);
         }
 
-        $settings = Setting::first();
-        if (Setting::isTestMode()) {
+        if ($testMode) {
             $ref = 'TEST-' . strtoupper(Str::random(10));
             $settled = $this->settleSingleNow($booking, 'test_mode', $ref);
 
@@ -240,7 +260,15 @@ class ClientPaymentService
         $email = $b1->customer_email ?: '';
         $name = $b1->customer_name ?: 'Customer';
 
-        if (!in_array($method, self::CUSTOMER_METHODS, true)) {
+        $testMode = Setting::isTestMode();
+        $allowed = self::CUSTOMER_METHODS;
+        if ($testMode) {
+            $allowed[] = 'test_mode';
+        }
+        if (!in_array($method, $allowed, true)) {
+            if ($method === 'test_mode') {
+                throw new RuntimeException('Test mode is not enabled.');
+            }
             throw new RuntimeException(__('all.invalid_payment_method') ?: 'Invalid payment method.');
         }
 
@@ -266,7 +294,7 @@ class ClientPaymentService
             ];
         }
 
-        if (Setting::isTestMode()) {
+        if ($testMode) {
             [$s1, $s2] = $this->settleBothNow($b1, $b2, 'test_mode', 'TEST-' . strtoupper(Str::random(10)));
 
             return [

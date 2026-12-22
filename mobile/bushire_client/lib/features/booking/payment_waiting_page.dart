@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
+import '../../core/payment_methods.dart';
 import '../../core/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui_errors.dart';
@@ -169,24 +170,7 @@ class _PaymentWaitingPageState extends State<PaymentWaitingPage>
     }
   }
 
-  String _methodLabel(String m) {
-    switch (m.toLowerCase()) {
-      case 'clickpesa':
-        return 'ClickPesa';
-      case 'mixx':
-        return 'Mixx by Yas';
-      case 'dpo':
-        return 'DPO';
-      case 'airtel':
-        return 'Airtel Money';
-      case 'wallet':
-        return 'Wallet';
-      case 'cash':
-        return 'Cash';
-      default:
-        return m;
-    }
-  }
+  String _methodLabel(String m) => PaymentMethods.label(m.toLowerCase());
 
   @override
   Widget build(BuildContext context) {

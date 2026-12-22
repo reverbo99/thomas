@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/session_controller.dart';
 import '../../core/format.dart';
+import '../../core/payment_methods.dart';
 import '../../core/phone.dart';
 import '../../core/printing/ticket_print_data.dart';
 import '../../core/settings_controller.dart';
@@ -22,6 +23,7 @@ import '../../widgets/app_gradient_background.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/status_chip.dart';
+import '../../widgets/test_mode_notice.dart';
 import '../../widgets/ticket_qr.dart';
 import '../booking/payment_waiting_page.dart';
 import 'print_ticket_sheet.dart';
@@ -273,15 +275,22 @@ class _TicketPageState extends State<TicketPage> {
   }
 
   Future<void> _payResaved(Booking b) async {
+    // Refresh settings so a test-mode toggle made in admin applies here too.
+    await context.read<SettingsController>().load(force: true);
+    if (!mounted) return;
     final settings = context.read<SettingsController>().settings;
     final session = context.read<SessionController>();
     final isCustomer = session.isLoggedIn &&
         (session.currentUser?.isCustomer ?? false);
     final walletBalance = context.read<WalletController>().balance;
-    final methods = settings.paymentMethods(isCustomer: isCustomer)
-        .map((e) => e.toLowerCase())
+    final methods = PaymentMethods.available(
+      settings,
+      isCustomer: isCustomer,
+      walletBalance: walletBalance,
+    )
         .where((m) =>
-            (m == 'clickpesa' || m == 'mixx' || m == 'dpo' || m == 'airtel') ||
+            m == PaymentMethods.testMode ||
+            PaymentMethods.isGateway(m) ||
             (m == 'wallet' && isCustomer && walletBalance > 0))
         .toList();
     if (methods.isEmpty) {
@@ -296,9 +305,7 @@ class _TicketPageState extends State<TicketPage> {
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
-          final needsPhone = selected == 'clickpesa' ||
-              selected == 'mixx' ||
-              selected == 'airtel';
+          final needsPhone = PaymentMethods.needsPhone(selected);
           return Padding(
             padding: EdgeInsets.fromLTRB(
               18,
@@ -315,6 +322,10 @@ class _TicketPageState extends State<TicketPage> {
                   style: Theme.of(ctx).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
+                if (settings.testMode) ...[
+                  const TestModeNotice(),
+                  const SizedBox(height: 10),
+                ],
                 for (final m in methods)
                   RadioListTile<String>(
                     value: m,
@@ -338,9 +349,7 @@ class _TicketPageState extends State<TicketPage> {
                 const SizedBox(height: 14),
                 FilledButton(
                   onPressed: () {
-                    final needs = selected == 'clickpesa' ||
-                        selected == 'mixx' ||
-                        selected == 'airtel';
+                    final needs = PaymentMethods.needsPhone(selected);
                     final contact =
                         needs ? PhoneUtils.normalize(phoneCtrl.text) : '';
                     if (needs && !PhoneUtils.looksLikePhone(phoneCtrl.text)) {
@@ -356,7 +365,11 @@ class _TicketPageState extends State<TicketPage> {
                       if (contact.isNotEmpty) 'contact': contact,
                     });
                   },
-                  child: const Text(AppStrings.payNow),
+                  child: Text(
+                    selected == PaymentMethods.testMode
+                        ? 'Complete test payment'
+                        : AppStrings.payNow,
+                  ),
                 ),
               ],
             ),
@@ -369,12 +382,17 @@ class _TicketPageState extends State<TicketPage> {
 
     final method = result['method']!;
     final contact = result['contact'];
+    final wireMethod = PaymentMethods.wireMethod(
+      settings,
+      method,
+      isCustomer: isCustomer,
+    );
     setState(() => _busy = true);
     try {
       final payment = await context.read<ClientApi>().payResaved(
         b.id,
         {
-          'payment_method': method,
+          'payment_method': wireMethod,
           if (contact != null && contact.isNotEmpty)
             'payment_contact': contact,
         },
@@ -418,22 +436,7 @@ class _TicketPageState extends State<TicketPage> {
     }
   }
 
-  String _methodLabel(String m) {
-    switch (m) {
-      case 'clickpesa':
-        return 'ClickPesa';
-      case 'mixx':
-        return 'Mixx by Yas';
-      case 'dpo':
-        return 'DPO';
-      case 'airtel':
-        return 'Airtel Money';
-      case 'wallet':
-        return 'Wallet';
-      default:
-        return m;
-    }
-  }
+  String _methodLabel(String m) => PaymentMethods.label(m);
 
   Future<void> _openRefund(Booking b) async {
     final ok = await Navigator.of(context).push<bool>(
@@ -806,7 +809,7 @@ class _TicketBody extends StatelessWidget {
             if ((booking.paymentMethod ?? '').isNotEmpty)
               _InfoRow(
                 label: 'Payment method',
-                value: booking.paymentMethod!,
+                value: PaymentMethods.label(booking.paymentMethod!),
               ),
             if (booking.excessLuggage)
               const _InfoRow(label: 'Excess luggage', value: 'Yes'),

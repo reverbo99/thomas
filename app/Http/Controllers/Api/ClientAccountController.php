@@ -458,7 +458,7 @@ class ClientAccountController extends Controller
 
         $method = strtolower(trim((string) $request->input('payment_method')));
         $isCustomer = $user && strtolower((string) $user->role) === 'customer';
-        $allowedMethods = $isCustomer ? ClientPaymentService::CUSTOMER_METHODS : ClientPaymentService::GATEWAY_METHODS;
+        $allowedMethods = ClientPaymentService::methodsFor($isCustomer);
         if (!in_array($method, $allowedMethods, true)) {
             if (in_array($method, ['wallet', 'cash', 'resave'], true)) {
                 $message = $user && !$isCustomer
