@@ -249,6 +249,127 @@ void main() {
       expect(PaymentStatus.isTerminalFailure('Fail'), isTrue);
       expect(PaymentStatus.isTerminalFailure('Paid'), isFalse);
     });
+
+    test('parses full web-ticket details from the booking API', () {
+      final booking = Booking.fromJson({
+        'id': 88,
+        'booking_code': 'OC-0088',
+        'payment_status': 'Paid',
+        'travel_date': '2026-12-22',
+        'schedule_start': '23:45',
+        'schedule_end': '06:15',
+        'reporting_time': '23:15',
+        'arrival_date': '2026-12-23',
+        'issued_label': '21 Dec 2026 09:30 AM',
+        'seat': 'A2,A3',
+        'passenger_name': 'Jane Doe',
+        'contact_phone': '+255712345678',
+        'bus': {
+          'id': 3,
+          'company_name': 'Hood',
+          'bus_number': 'T123ABC',
+          'bus_type': 'Luxury',
+          'conductor': 'C-11',
+          'conductor_name': 'Musa',
+          'registration_number': 'REG-778',
+          'box': '1234',
+          'city': 'Dar es Salaam',
+          'route_from': 'Dar es Salaam',
+          'route_to': 'Arusha',
+        },
+        'route': {
+          'from': 'Ubungo',
+          'to': 'Arusha',
+          'bus_from': 'Dar es Salaam',
+          'bus_to': 'Arusha',
+          'via': ['Moshi'],
+        },
+        'passengers': [
+          {'seat': 'A2', 'name': 'Jane Doe', 'phone': '+255712345678'},
+          {'seat': 'A3', 'name': 'John Roe', 'phone': '+255700000001'},
+        ],
+        'vendor': {'name': 'Vendor One', 'contact': '+255711111111'},
+        'insurance': {
+          'enabled': true,
+          'company': 'G.A Insurance',
+          'type': 'Local',
+          'policy': 'Safiri salama - Domestic',
+          'amount': 1000,
+          'start_date': '2026-12-22',
+          'expire_date': '2026-12-23',
+          'days': 2,
+        },
+        'luggage': {
+          'enabled': true,
+          'fee': 5000,
+          'actual_weight': 12.5,
+          'description': 'Suitcase',
+          'fee_per_kg': 2500,
+        },
+        'tra': {
+          'status': 'verified',
+          'receipt_no': 'RCPT-1',
+          'vnum': 'VNUM-2',
+          'z_number': 'Z-3',
+          'qr_url': 'https://tra.example/qr',
+          'government_levy': 900,
+          'government_levy_percent': 18,
+        },
+        'discount_code': 'SAVE10',
+        'discount_percentage': 10,
+        'amounts': {
+          'fare': 40000,
+          'service_fee': 2000,
+          'insurance': 1000,
+          'luggage': 5000,
+          'discount': 4000,
+          'paid_total': 44000,
+        },
+        'transaction_ref_id': 'RTX-88',
+      });
+
+      expect(booking.reportingTime, '23:15');
+      expect(booking.arrivalDate, '2026-12-23');
+      expect(booking.issuedLabel, '21 Dec 2026 09:30 AM');
+      expect(booking.bus.conductor, 'C-11');
+      expect(booking.bus.registrationNumber, 'REG-778');
+      expect(booking.bus.poBox, '1234');
+      expect(booking.bus.city, 'Dar es Salaam');
+      expect(booking.bus.routeFrom, 'Dar es Salaam');
+      expect(booking.bus.routeTo, 'Arusha');
+      expect(booking.route.busFrom, 'Dar es Salaam');
+      expect(booking.passengerEntries.map((p) => p.seat), ['A2', 'A3']);
+      expect(booking.passengerEntries[1].name, 'John Roe');
+      expect(booking.vendor.name, 'Vendor One');
+      expect(booking.insurance.enabled, isTrue);
+      expect(booking.insurance.policy, 'Safiri salama - Domestic');
+      expect(booking.luggage.enabled, isTrue);
+      expect(booking.luggage.actualWeight, 12.5);
+      expect(booking.luggage.isEstimated, isFalse);
+      expect(booking.tra.hasDetails, isTrue);
+      expect(booking.tra.receiptNo, 'RCPT-1');
+      expect(booking.tra.governmentLevy, 900);
+      expect(booking.discountCode, 'SAVE10');
+      expect(booking.discountPercentage, 10);
+    });
+
+    test('derives reporting and overnight arrival for older responses', () {
+      final booking = Booking.fromJson({
+        'id': 3,
+        'travel_date': '2026-12-22',
+        'schedule_start': '23:45',
+        'schedule_end': '06:15',
+        'seat': 'A2',
+        'passenger_name': 'Jane Doe',
+        'contact_phone': '+255712345678',
+      });
+      expect(booking.reportingTime, '23:15');
+      expect(booking.arrivalDate, '2026-12-23');
+      expect(booking.passengerEntries.single.seat, 'A2');
+      expect(booking.passengerEntries.single.name, 'Jane Doe');
+      expect(booking.passengerEntries.single.phone, '+255712345678');
+      expect(booking.tra.hasDetails, isFalse);
+    });
   });
 
   group('Lookup & round trip', () {

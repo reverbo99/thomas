@@ -693,170 +693,602 @@ class _TicketBody extends StatelessWidget {
             .map((e) => e.trim())
             .where((e) => e.isNotEmpty)
             .toList();
+    final passengers = booking.passengerEntries;
     final a = booking.amounts;
+    final bus = booking.bus;
+    final route = booking.route;
+    final pickup =
+        booking.pickupPoint.isEmpty ? route.from : booking.pickupPoint;
+    final drop =
+        booking.droppingPoint.isEmpty ? route.to : booking.droppingPoint;
+    final busRouteFrom = bus.routeFrom.isNotEmpty
+        ? bus.routeFrom
+        : (route.busFrom.isNotEmpty ? route.busFrom : route.from);
+    final busRouteTo = bus.routeTo.isNotEmpty
+        ? bus.routeTo
+        : (route.busTo.isNotEmpty ? route.busTo : route.to);
+    final hasBusRoute = busRouteFrom.isNotEmpty && busRouteTo.isNotEmpty;
+    final hasPassengerRoute = pickup.isNotEmpty && drop.isNotEmpty;
+    final code =
+        booking.bookingCode.isEmpty ? '#${booking.id}' : booking.bookingCode;
+    final issued = (booking.issuedLabel ?? '').isNotEmpty
+        ? booking.issuedLabel!
+        : AppFormat.isoDateTime(booking.createdAt);
+    final reporting = booking.reportingTime;
+    final arrivalDate =
+        (booking.arrivalDate ?? '').isNotEmpty && booking.arrivalDate != null
+            ? booking.arrivalDate!
+            : booking.travelDate;
+    final insurance = booking.insurance;
+    final luggage = booking.luggage;
+    final tra = booking.tra;
+    final vendor = booking.vendor;
+    final traQr = (tra.qrUrl ?? '').trim();
+    final hasTicketQr = booking.bookingCode.isNotEmpty;
+    final showTraQr = traQr.isNotEmpty;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppStrings.boardingPoint,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: AppColors.muted,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        booking.pickupPoint.isEmpty
-                            ? booking.route.from
-                            : booking.pickupPoint,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      if ((booking.boardingLocation ?? '').isNotEmpty)
-                        Text(
-                          booking.boardingLocation!,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                    ],
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: Icon(Icons.arrow_forward_rounded,
-                      color: AppColors.brand),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        AppStrings.droppingPoint,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: AppColors.muted,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        booking.droppingPoint.isEmpty
-                            ? booking.route.to
-                            : booking.droppingPoint,
-                        textAlign: TextAlign.end,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      if ((booking.alightingLocation ?? '').isNotEmpty)
-                        Text(
-                          booking.alightingLocation!,
-                          textAlign: TextAlign.end,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (booking.route.from.isNotEmpty && booking.route.to.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                '${booking.route.from} → ${booking.route.to}'
-                '${booking.route.via.isNotEmpty ? ' · via ${booking.route.via.join(', ')}' : ''}',
-                style: theme.textTheme.bodySmall?.copyWith(color: AppColors.muted),
-              ),
-            ],
-            if (booking.bookingCode.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Center(
-                child: Column(
+                Row(
                   children: [
-                    TicketQr(
-                      data: booking.bookingCode,
-                      size: 124,
-                      semanticsLabel:
-                          'Ticket QR code for booking ${booking.bookingCode}',
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppStrings.boardingPoint,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            pickup.isEmpty ? '—' : pickup,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          if ((booking.boardingLocation ?? '').isNotEmpty)
+                            Text(
+                              booking.boardingLocation!,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Scan at boarding',
-                      style: theme.textTheme.labelSmall
-                          ?.copyWith(color: AppColors.muted),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Icon(Icons.arrow_forward_rounded,
+                          color: AppColors.brand),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            AppStrings.droppingPoint,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            drop.isEmpty ? '—' : drop,
+                            textAlign: TextAlign.end,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          if ((booking.alightingLocation ?? '').isNotEmpty)
+                            Text(
+                              booking.alightingLocation!,
+                              textAlign: TextAlign.end,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-            ],
-            const Divider(height: 24),
-            _InfoRow(
-              label: AppStrings.seatLabel,
-              value: seats.isEmpty ? '—' : seats.join(', '),
-            ),
-            _InfoRow(
-              label: 'Passenger',
-              value: booking.passengerName.isEmpty ? '—' : booking.passengerName,
-            ),
-            if (booking.contactPhone.isNotEmpty)
-              _InfoRow(label: 'Contact', value: booking.contactPhone),
-            if ((booking.contactEmail ?? '').isNotEmpty)
-              _InfoRow(label: 'Email', value: booking.contactEmail!),
-            if ((booking.bus.busNumber ?? '').isNotEmpty)
-              _InfoRow(label: 'Bus number', value: booking.bus.busNumber!),
-            if ((booking.paymentMethod ?? '').isNotEmpty)
-              _InfoRow(
-                label: 'Payment method',
-                value: PaymentMethods.label(booking.paymentMethod!),
-              ),
-            if (booking.excessLuggage)
-              const _InfoRow(label: 'Excess luggage', value: 'Yes'),
-            const Divider(height: 24),
-            Text('Payment', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            _AmountRow(label: AppStrings.fareLabel, amount: a.fare),
-            if (a.serviceFee != 0)
-              _AmountRow(label: AppStrings.serviceFeeLabel, amount: a.serviceFee),
-            if (a.insurance != 0)
-              _AmountRow(label: AppStrings.insuranceLabel, amount: a.insurance),
-            if (a.luggage != 0)
-              _AmountRow(label: AppStrings.luggageFeeLabel, amount: a.luggage),
-            if (a.discount != 0)
-              _AmountRow(
-                label: AppStrings.discountLabel,
-                amount: a.discount,
-                negative: true,
-              ),
-            if (a.walletApplied != 0)
-              _AmountRow(
-                label: AppStrings.walletAppliedLabel,
-                amount: a.walletApplied,
-                negative: true,
-              ),
-            const Divider(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    booking.isPaid ? 'Amount paid' : 'Total',
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                if (hasTicketQr || showTraQr) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (hasTicketQr)
+                        Flexible(
+                          child: _QrTile(
+                            data: booking.bookingCode,
+                            label: 'Ticket QR · Scan at boarding',
+                            semanticsLabel:
+                                'Ticket QR code for booking ${booking.bookingCode}',
+                          ),
+                        ),
+                      if (hasTicketQr && showTraQr)
+                        const SizedBox(width: 12),
+                      if (showTraQr)
+                        Flexible(
+                          child: _QrTile(
+                            data: traQr,
+                            label: 'TRA Verification',
+                            semanticsLabel: 'TRA verification QR code',
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-                Text(
-                  AppFormat.tzs(a.paidTotal),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
+                ],
               ],
             ),
-          ],
+          ),
         ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionHeading(
+                  icon: Icons.confirmation_number_outlined,
+                  title: 'Ticket details',
+                ),
+                _InfoRow(label: 'Booking number', value: code),
+                if (issued.isNotEmpty)
+                  _InfoRow(label: 'Date of issue', value: issued),
+                if (hasPassengerRoute)
+                  _InfoRow(
+                    label: 'Passenger route',
+                    value: '$pickup → $drop',
+                  ),
+                if (hasBusRoute)
+                  _InfoRow(
+                    label: 'Bus route',
+                    value: '$busRouteFrom → $busRouteTo',
+                  ),
+                if (route.via.isNotEmpty)
+                  _InfoRow(label: 'Via', value: route.via.join(', ')),
+                _InfoRow(
+                  label: 'Travel date',
+                  value: AppFormat.date(booking.travelDate),
+                ),
+                if (reporting != null && reporting.isNotEmpty)
+                  _InfoRow(
+                    label: 'Reporting',
+                    value: AppFormat.dateTime(booking.travelDate, reporting),
+                  ),
+                if (booking.scheduleStart.isNotEmpty)
+                  _InfoRow(
+                    label: 'Departure',
+                    value: AppFormat.dateTime(
+                      booking.travelDate,
+                      booking.scheduleStart,
+                    ),
+                  ),
+                if (booking.scheduleEnd.isNotEmpty)
+                  _InfoRow(
+                    label: 'Arrival',
+                    value: AppFormat.dateTime(
+                      arrivalDate,
+                      booking.scheduleEnd,
+                    ),
+                  ),
+                _InfoRow(
+                  label: 'Seat number',
+                  value: seats.isEmpty ? '—' : seats.join(', '),
+                ),
+                if (bus.companyName.isNotEmpty)
+                  _InfoRow(label: 'Bus company', value: bus.companyName),
+                if ((bus.registrationNumber ?? '').isNotEmpty)
+                  _InfoRow(
+                    label: 'Registration no',
+                    value: bus.registrationNumber!,
+                  ),
+                if ((bus.poBox ?? '').isNotEmpty)
+                  _InfoRow(label: 'P. O. Box', value: bus.poBox!),
+                if ((bus.city ?? '').isNotEmpty)
+                  _InfoRow(label: 'City/Town', value: bus.city!),
+                if ((bus.busNumber ?? '').isNotEmpty)
+                  _InfoRow(label: 'Bus number', value: bus.busNumber!),
+                if (bus.busType.isNotEmpty)
+                  _InfoRow(label: 'Bus type', value: bus.busType),
+                if ((bus.conductor ?? '').isNotEmpty)
+                  _InfoRow(label: 'Conductor number', value: bus.conductor!),
+                if ((bus.conductorName ?? '').isNotEmpty)
+                  _InfoRow(label: 'Conductor name', value: bus.conductorName!),
+                if (vendor.name.isNotEmpty)
+                  _InfoRow(label: 'Vendor name', value: vendor.name),
+                if (vendor.contact.isNotEmpty)
+                  _InfoRow(label: 'Vendor contact', value: vendor.contact),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionHeading(
+                  icon: Icons.people_outline_rounded,
+                  title: 'Passengers',
+                ),
+                if (passengers.isEmpty) ...[
+                  _InfoRow(
+                    label: 'Passenger name',
+                    value: booking.passengerName.isEmpty
+                        ? '—'
+                        : booking.passengerName,
+                  ),
+                  if (booking.contactPhone.isNotEmpty)
+                    _InfoRow(label: 'Passenger contact', value: booking.contactPhone),
+                ] else if (passengers.length == 1) ...[
+                  _InfoRow(
+                    label: 'Seat number',
+                    value: passengers.first.seat.isEmpty
+                        ? '—'
+                        : passengers.first.seat,
+                  ),
+                  _InfoRow(
+                    label: 'Passenger name',
+                    value: passengers.first.name.isEmpty
+                        ? '—'
+                        : passengers.first.name,
+                  ),
+                  if (passengers.first.phone.isNotEmpty)
+                    _InfoRow(
+                      label: 'Passenger contact',
+                      value: passengers.first.phone,
+                    ),
+                ] else ...[
+                  for (var i = 0; i < passengers.length; i++) ...[
+                    _PassengerTile(
+                      passenger: passengers[i],
+                      index: i + 1,
+                    ),
+                    if (i < passengers.length - 1)
+                      const Divider(height: 20),
+                  ],
+                  if (booking.contactPhone.isNotEmpty &&
+                      passengers.every((p) => p.phone.isEmpty))
+                    _InfoRow(
+                      label: 'Passenger contact',
+                      value: booking.contactPhone,
+                    ),
+                ],
+                if ((booking.contactEmail ?? '').isNotEmpty)
+                  _InfoRow(label: 'Email', value: booking.contactEmail!),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionHeading(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Payment',
+                ),
+                _AmountRow(label: AppStrings.fareLabel, amount: a.fare),
+                if (a.luggage != 0)
+                  _AmountRow(label: AppStrings.luggageFeeLabel, amount: a.luggage),
+                if (a.serviceFee != 0)
+                  _AmountRow(
+                    label: AppStrings.serviceFeeLabel,
+                    amount: a.serviceFee,
+                  ),
+                if (a.insurance != 0)
+                  _AmountRow(
+                    label: AppStrings.insuranceLabel,
+                    amount: a.insurance,
+                  ),
+                if (a.discount != 0)
+                  _AmountRow(
+                    label: (booking.discountPercentage ?? 0) > 0
+                        ? '${AppStrings.discountLabel} (${AppFormat.percent(booking.discountPercentage)})'
+                        : AppStrings.discountLabel,
+                    amount: a.discount,
+                    negative: true,
+                  ),
+                if ((booking.discountCode ?? '').isNotEmpty)
+                  _InfoRow(
+                    label: 'Discount code',
+                    value: booking.discountCode!,
+                  ),
+                if (a.walletApplied != 0)
+                  _AmountRow(
+                    label: AppStrings.walletAppliedLabel,
+                    amount: a.walletApplied,
+                    negative: true,
+                  ),
+                const Divider(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        booking.isPaid ? 'Amount paid' : 'Total payable',
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Text(
+                      AppFormat.tzs(a.paidTotal),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if ((booking.transactionRefId ?? '').isNotEmpty)
+                  _InfoRow(
+                    label: 'Transaction ID',
+                    value: booking.transactionRefId!,
+                  ),
+                if ((booking.paymentMethod ?? '').isNotEmpty)
+                  _InfoRow(
+                    label: 'Payment method',
+                    value: PaymentMethods.label(booking.paymentMethod!),
+                  ),
+                _InfoRow(label: 'Payment status', value: booking.paymentStatus),
+              ],
+            ),
+          ),
+        ),
+        if (insurance.enabled) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _SectionHeading(
+                    icon: Icons.health_and_safety_outlined,
+                    title: 'Insurance details',
+                  ),
+                  _InfoRow(
+                    label: 'Insurance company',
+                    value: insurance.company.isEmpty ? '—' : insurance.company,
+                  ),
+                  if (insurance.type.isNotEmpty)
+                    _InfoRow(label: 'Insurance type', value: insurance.type),
+                  if (insurance.policy.isNotEmpty)
+                    _InfoRow(label: 'Policy', value: insurance.policy),
+                  if ((insurance.startDate ?? '').isNotEmpty)
+                    _InfoRow(
+                      label: 'Date and time of issue',
+                      value: AppFormat.date(insurance.startDate),
+                    ),
+                  if ((insurance.expireDate ?? '').isNotEmpty)
+                    _InfoRow(
+                      label: 'Expire date and time',
+                      value: AppFormat.date(insurance.expireDate),
+                    ),
+                  _InfoRow(
+                    label: 'Amount paid for insurance',
+                    value: AppFormat.tzs(insurance.amount),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (luggage.enabled) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _SectionHeading(
+                    icon: Icons.luggage_outlined,
+                    title: 'Excess luggage',
+                  ),
+                  const _InfoRow(label: 'Excess luggage', value: 'Yes'),
+                  _InfoRow(
+                    label: 'Weight',
+                    value: luggage.actualWeight != null
+                        ? AppFormat.weight(luggage.actualWeight)
+                        : luggage.estimatedWeight != null
+                            ? '${AppFormat.weight(luggage.estimatedWeight)} (est.)'
+                            : '—',
+                  ),
+                  if (luggage.fee != 0)
+                    _InfoRow(
+                      label: 'Excess luggage fee',
+                      value: AppFormat.tzs(luggage.fee),
+                    ),
+                  if ((luggage.description ?? '').isNotEmpty)
+                    _InfoRow(
+                      label: 'Description',
+                      value: luggage.description!,
+                    ),
+                  if (luggage.feePerKg > 0)
+                    _InfoRow(
+                      label: 'Fee per kg',
+                      value: AppFormat.tzs(luggage.feePerKg),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (tra.hasDetails) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _SectionHeading(
+                    icon: Icons.verified_outlined,
+                    title: 'TRA verification',
+                  ),
+                  if ((tra.status ?? '').isNotEmpty)
+                    _InfoRow(label: 'TRA status', value: tra.status!),
+                  if ((tra.receiptNo ?? '').isNotEmpty)
+                    _InfoRow(label: 'Receipt number', value: tra.receiptNo!),
+                  if ((tra.vnum ?? '').isNotEmpty)
+                    _InfoRow(label: 'VNUM', value: tra.vnum!),
+                  if ((tra.zNumber ?? '').isNotEmpty)
+                    _InfoRow(label: 'Z number', value: tra.zNumber!),
+                  if (tra.governmentLevy != 0 ||
+                      tra.governmentLevyPercent != 0)
+                    _InfoRow(
+                      label:
+                          'Government levy (${AppFormat.percent(tra.governmentLevyPercent)})',
+                      value: AppFormat.tzs(tra.governmentLevy),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.brandSofter,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Text(
+            'Buy tickets online at www.hisgc.co.tz or dial *149*46*36#.\n'
+            'Support: +255 755 879 793 · Highlink ISGC',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(color: AppColors.inkSoft),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({required this.icon, required this.title});
+
+  final IconData icon;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: theme.colorScheme.primary),
+          const SizedBox(width: 8),
+          Text(title, style: theme.textTheme.titleSmall),
+        ],
       ),
+    );
+  }
+}
+
+class _QrTile extends StatelessWidget {
+  const _QrTile({
+    required this.data,
+    required this.label,
+    required this.semanticsLabel,
+  });
+
+  final String data;
+  final String label;
+  final String semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TicketQr(data: data, size: 112, semanticsLabel: semanticsLabel),
+        const SizedBox(height: 5),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.labelSmall?.copyWith(color: AppColors.muted),
+        ),
+      ],
+    );
+  }
+}
+
+class _PassengerTile extends StatelessWidget {
+  const _PassengerTile({required this.passenger, required this.index});
+
+  final BookingPassenger passenger;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final name = passenger.name.isEmpty ? 'Passenger $index' : passenger.name;
+    final meta = <String>[
+      if ((passenger.ageGroup ?? '').isNotEmpty) passenger.ageGroup!,
+      if ((passenger.gender ?? '').isNotEmpty) passenger.gender!,
+      if (passenger.age != null) '${passenger.age} yrs',
+    ];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: AppColors.brandSoft,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Text(
+            passenger.seat.isEmpty ? 'Seat —' : 'Seat ${passenger.seat}',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: AppColors.brand,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (passenger.phone.isNotEmpty)
+                Text(
+                  passenger.phone,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.inkSoft,
+                  ),
+                ),
+              if (meta.isNotEmpty)
+                Text(
+                  meta.join(' · '),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.muted,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

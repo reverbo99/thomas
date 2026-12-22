@@ -1,3 +1,4 @@
+import '../../core/ticket_schedule.dart';
 import 'json_utils.dart';
 import 'quote.dart';
 import 'trip_detail.dart';
@@ -49,6 +50,13 @@ class BookingBus {
     this.busNumber,
     this.features = '',
     this.busType = '',
+    this.conductor,
+    this.conductorName,
+    this.registrationNumber,
+    this.poBox,
+    this.city,
+    this.routeFrom = '',
+    this.routeTo = '',
   });
 
   final int? id;
@@ -56,6 +64,13 @@ class BookingBus {
   final String? busNumber;
   final String features;
   final String busType;
+  final String? conductor;
+  final String? conductorName;
+  final String? registrationNumber;
+  final String? poBox;
+  final String? city;
+  final String routeFrom;
+  final String routeTo;
 
   factory BookingBus.fromJson(dynamic raw) {
     final map = asMap(raw);
@@ -67,6 +82,13 @@ class BookingBus {
       busNumber: asStringOrNull(map['bus_number'] ?? map['plate_number']),
       features: asString(map['bus_features'] ?? map['features']),
       busType: asString(map['bus_type'] ?? map['bus_class']),
+      conductor: asStringOrNull(map['conductor']),
+      conductorName: asStringOrNull(map['conductor_name']),
+      registrationNumber: asStringOrNull(map['registration_number']),
+      poBox: asStringOrNull(map['box'] ?? map['po_box']),
+      city: asStringOrNull(map['city'] ?? map['town']),
+      routeFrom: asString(map['route_from']),
+      routeTo: asString(map['route_to']),
     );
   }
 }
@@ -75,11 +97,15 @@ class BookingRoute {
   const BookingRoute({
     this.from = '',
     this.to = '',
+    this.busFrom = '',
+    this.busTo = '',
     this.via = const [],
   });
 
   final String from;
   final String to;
+  final String busFrom;
+  final String busTo;
   final List<String> via;
 
   factory BookingRoute.fromJson(dynamic raw) {
@@ -101,6 +127,8 @@ class BookingRoute {
     return BookingRoute(
       from: asString(map['from'] ?? map['search_from']),
       to: asString(map['to'] ?? map['search_to']),
+      busFrom: asString(map['bus_from'] ?? map['bus_route_from']),
+      busTo: asString(map['bus_to'] ?? map['bus_route_to']),
       via: via,
     );
   }
@@ -185,6 +213,172 @@ class BookingCan {
   }
 }
 
+class BookingPassenger {
+  const BookingPassenger({
+    this.seat = '',
+    this.name = '',
+    this.phone = '',
+    this.ageGroup,
+    this.gender,
+    this.age,
+  });
+
+  final String seat;
+  final String name;
+  final String phone;
+  final String? ageGroup;
+  final String? gender;
+  final int? age;
+
+  factory BookingPassenger.fromJson(dynamic raw) {
+    final map = asMap(raw);
+    return BookingPassenger(
+      seat: asString(map['seat']),
+      name: asString(map['name']),
+      phone: asString(map['phone']),
+      ageGroup: asStringOrNull(map['age_group']),
+      gender: asStringOrNull(map['gender']),
+      age: asIntOrNull(map['age']),
+    );
+  }
+}
+
+class BookingVendor {
+  const BookingVendor({this.name = '', this.contact = ''});
+
+  final String name;
+  final String contact;
+
+  bool get isPresent => name.isNotEmpty || contact.isNotEmpty;
+
+  factory BookingVendor.fromJson(dynamic raw) {
+    final map = asMap(raw);
+    return BookingVendor(
+      name: asString(map['name']),
+      contact: asString(map['contact'] ?? map['phone']),
+    );
+  }
+}
+
+class BookingInsurance {
+  const BookingInsurance({
+    this.enabled = false,
+    this.company = '',
+    this.type = '',
+    this.policy = '',
+    this.amount = 0,
+    this.startDate,
+    this.expireDate,
+    this.days = 1,
+  });
+
+  final bool enabled;
+  final String company;
+  final String type;
+  final String policy;
+  final num amount;
+  final String? startDate;
+  final String? expireDate;
+  final int days;
+
+  factory BookingInsurance.fromJson(
+    dynamic raw, {
+    required bool fallbackEnabled,
+    required num fallbackAmount,
+    String? fallbackStart,
+    String? fallbackExpire,
+  }) {
+    final map = asMap(raw);
+    return BookingInsurance(
+      enabled: map.isEmpty ? fallbackEnabled : asBool(map['enabled'], fallbackEnabled),
+      company: asString(map['company']),
+      type: asString(map['type']),
+      policy: asString(map['policy']),
+      amount: asNum(map['amount'], fallbackAmount),
+      startDate: asStringOrNull(map['start_date']) ?? fallbackStart,
+      expireDate: asStringOrNull(map['expire_date']) ?? fallbackExpire,
+      days: asInt(map['days'], 1),
+    );
+  }
+}
+
+class BookingLuggage {
+  const BookingLuggage({
+    this.enabled = false,
+    this.fee = 0,
+    this.estimatedWeight,
+    this.actualWeight,
+    this.description,
+    this.feePerKg = 0,
+  });
+
+  final bool enabled;
+  final num fee;
+  final num? estimatedWeight;
+  final num? actualWeight;
+  final String? description;
+  final num feePerKg;
+
+  bool get isEstimated => actualWeight == null && estimatedWeight != null;
+
+  factory BookingLuggage.fromJson(
+    dynamic raw, {
+    required bool fallbackEnabled,
+    required num fallbackFee,
+  }) {
+    final map = asMap(raw);
+    return BookingLuggage(
+      enabled: map.isEmpty ? fallbackEnabled : asBool(map['enabled'], fallbackEnabled),
+      fee: asNum(map['fee'], fallbackFee),
+      estimatedWeight: asDoubleOrNull(map['estimated_weight']),
+      actualWeight: asDoubleOrNull(map['actual_weight']),
+      description: asStringOrNull(map['description']),
+      feePerKg: asNum(map['fee_per_kg']),
+    );
+  }
+}
+
+class BookingTra {
+  const BookingTra({
+    this.status,
+    this.receiptNo,
+    this.vnum,
+    this.zNumber,
+    this.qrUrl,
+    this.governmentLevy = 0,
+    this.governmentLevyPercent = 0,
+  });
+
+  final String? status;
+  final String? receiptNo;
+  final String? vnum;
+  final String? zNumber;
+  final String? qrUrl;
+  final num governmentLevy;
+  final num governmentLevyPercent;
+
+  bool get hasDetails => [
+        status,
+        receiptNo,
+        vnum,
+        zNumber,
+        qrUrl,
+      ].any((v) => v != null && v.trim().isNotEmpty);
+
+  factory BookingTra.fromJson(dynamic raw) {
+    final map = asMap(raw);
+    return BookingTra(
+      status: asStringOrNull(map['status']),
+      receiptNo: asStringOrNull(map['receipt_no']),
+      vnum: asStringOrNull(map['vnum']),
+      zNumber: asStringOrNull(map['z_number']),
+      qrUrl: asStringOrNull(map['qr_url']),
+      governmentLevy: asNum(map['government_levy']),
+      governmentLevyPercent: asNum(map['government_levy_percent']),
+    );
+  }
+}
+
 class Booking {
   const Booking({
     required this.id,
@@ -194,6 +388,9 @@ class Booking {
     this.travelDate = '',
     this.scheduleStart = '',
     this.scheduleEnd = '',
+    this.reportingTime,
+    this.arrivalDate,
+    this.issuedLabel,
     this.seatCsv = '',
     this.seats = const [],
     this.passengerName = '',
@@ -201,6 +398,13 @@ class Booking {
     this.contactEmail,
     this.bus = const BookingBus(),
     this.route = const BookingRoute(),
+    this.passengers = const [],
+    this.vendor = const BookingVendor(),
+    this.insurance = const BookingInsurance(),
+    this.luggage = const BookingLuggage(),
+    this.tra = const BookingTra(),
+    this.discountCode,
+    this.discountPercentage,
     this.pickupPoint = '',
     this.droppingPoint = '',
     this.boardingLocation,
@@ -224,6 +428,9 @@ class Booking {
   final String travelDate;
   final String scheduleStart;
   final String scheduleEnd;
+  final String? reportingTime;
+  final String? arrivalDate;
+  final String? issuedLabel;
   final String seatCsv;
   final List<String> seats;
   final String passengerName;
@@ -231,6 +438,13 @@ class Booking {
   final String? contactEmail;
   final BookingBus bus;
   final BookingRoute route;
+  final List<BookingPassenger> passengers;
+  final BookingVendor vendor;
+  final BookingInsurance insurance;
+  final BookingLuggage luggage;
+  final BookingTra tra;
+  final String? discountCode;
+  final num? discountPercentage;
   final String pickupPoint;
   final String droppingPoint;
   final String? boardingLocation;
@@ -250,6 +464,28 @@ class Booking {
   bool get isResaved => paymentStatus.toLowerCase() == 'resaved';
   bool get isUnpaid => paymentStatus.toLowerCase() == 'unpaid';
 
+  /// Per-seat passenger rows, falling back to the single booking contact for
+  /// older API responses that did not include `passengers`.
+  List<BookingPassenger> get passengerEntries {
+    if (passengers.isNotEmpty) return passengers;
+    if (seats.isNotEmpty) {
+      return [
+        for (final seat in seats)
+          BookingPassenger(
+            seat: seat,
+            name: passengerName,
+            phone: contactPhone,
+          ),
+      ];
+    }
+    if (passengerName.isNotEmpty || contactPhone.isNotEmpty) {
+      return [
+        BookingPassenger(name: passengerName, phone: contactPhone),
+      ];
+    }
+    return const [];
+  }
+
   Booking copyWith({
     String? paymentStatus,
     String? bookingCode,
@@ -264,6 +500,9 @@ class Booking {
       travelDate: travelDate,
       scheduleStart: scheduleStart,
       scheduleEnd: scheduleEnd,
+      reportingTime: reportingTime,
+      arrivalDate: arrivalDate,
+      issuedLabel: issuedLabel,
       seatCsv: seatCsv,
       seats: seats,
       passengerName: passengerName,
@@ -271,6 +510,13 @@ class Booking {
       contactEmail: contactEmail,
       bus: bus,
       route: route,
+      passengers: passengers,
+      vendor: vendor,
+      insurance: insurance,
+      luggage: luggage,
+      tra: tra,
+      discountCode: discountCode,
+      discountPercentage: discountPercentage,
       pickupPoint: pickupPoint,
       droppingPoint: droppingPoint,
       boardingLocation: boardingLocation,
@@ -328,6 +574,58 @@ class Booking {
         ? BookingAmounts.fromJson(amountsRaw)
         : BookingAmounts.fromJson(json);
 
+    final travelDate = asString(json['travel_date'] ?? json['schedule_date']);
+    final scheduleStart = asString(
+      json['schedule_start'] ?? json['start'] ?? json['departure_time'],
+    );
+    final scheduleEnd = asString(
+      json['schedule_end'] ?? json['end'] ?? json['arrival_time'],
+    );
+    final reportingTime = asStringOrNull(json['reporting_time']) ??
+        TicketSchedule.reportingTime(travelDate, scheduleStart);
+    final arrivalDate = asStringOrNull(json['arrival_date']) ??
+        TicketSchedule.arrivalDate(travelDate, scheduleStart, scheduleEnd);
+
+    final rawPassengers = asMapList(json['passengers'])
+        .map(BookingPassenger.fromJson)
+        .toList(growable: false);
+
+    final bimaEnabled = asBool(json['bima']) || asNum(json['bima']) != 0;
+    final insuranceDate = asStringOrNull(json['insurance_date']);
+    final insuranceRaw = json['insurance'];
+    final insurance = insuranceRaw is Map
+        ? BookingInsurance.fromJson(
+            insuranceRaw,
+            fallbackEnabled: bimaEnabled || amounts.insurance > 0,
+            fallbackAmount: amounts.insurance,
+            fallbackStart: travelDate,
+            fallbackExpire: insuranceDate,
+          )
+        : BookingInsurance(
+            enabled: bimaEnabled || amounts.insurance > 0,
+            amount: amounts.insurance,
+            startDate: travelDate.isEmpty ? null : travelDate,
+            expireDate: insuranceDate,
+          );
+
+    final excessLuggage = asBool(json['excess_luggage']) || amounts.luggage > 0;
+    final luggageRaw = json['luggage'];
+    final luggage = luggageRaw is Map
+        ? BookingLuggage.fromJson(
+            luggageRaw,
+            fallbackEnabled: excessLuggage,
+            fallbackFee: amounts.luggage,
+          )
+        : BookingLuggage(enabled: excessLuggage, fee: amounts.luggage);
+
+    final vendorRaw = json['vendor'];
+    final vendor = vendorRaw is Map
+        ? BookingVendor.fromJson(vendorRaw)
+        : BookingVendor(
+            name: asString(json['vendor_name']),
+            contact: asString(json['vendor_contact']),
+          );
+
     return Booking(
       id: asInt(json['id'] ?? json['booking_id']),
       bookingCode: asString(
@@ -335,13 +633,12 @@ class Booking {
       ),
       paymentStatus: status,
       resavedUntil: asStringOrNull(json['resaved_until']),
-      travelDate: asString(json['travel_date'] ?? json['schedule_date']),
-      scheduleStart: asString(
-        json['schedule_start'] ?? json['start'] ?? json['departure_time'],
-      ),
-      scheduleEnd: asString(
-        json['schedule_end'] ?? json['end'] ?? json['arrival_time'],
-      ),
+      travelDate: travelDate,
+      scheduleStart: scheduleStart,
+      scheduleEnd: scheduleEnd,
+      reportingTime: reportingTime,
+      arrivalDate: arrivalDate,
+      issuedLabel: asStringOrNull(json['issued_label']),
       seatCsv: seatCsv,
       seats: seats,
       passengerName: asString(
@@ -353,6 +650,13 @@ class Booking {
       contactEmail: asStringOrNull(json['contact_email'] ?? json['email']),
       bus: bus,
       route: route,
+      passengers: rawPassengers,
+      vendor: vendor,
+      insurance: insurance,
+      luggage: luggage,
+      tra: BookingTra.fromJson(json['tra']),
+      discountCode: asStringOrNull(json['discount_code']),
+      discountPercentage: asDoubleOrNull(json['discount_percentage']),
       pickupPoint: asString(json['pickup_point'] ?? json['pickup']),
       droppingPoint: asString(json['dropping_point'] ?? json['dropping']),
       boardingLocation: asStringOrNull(json['boarding_location']),
@@ -360,8 +664,8 @@ class Booking {
       paymentMethod: asStringOrNull(json['payment_method']),
       amounts: amounts,
       bima: asDoubleOrNull(json['bima'] ?? json['insurance_amount']),
-      insuranceDate: asStringOrNull(json['insurance_date']),
-      excessLuggage: asBool(json['excess_luggage']),
+      insuranceDate: insuranceDate,
+      excessLuggage: excessLuggage,
       refundId: json['refund_id'],
       can: BookingCan.fromJson(json['can'], status),
       transactionRefId: asStringOrNull(

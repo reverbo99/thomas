@@ -3,6 +3,7 @@ import 'package:qr/qr.dart';
 import '../../data/models/booking.dart';
 import '../../data/models/booking_model.dart';
 import '../format.dart';
+import '../payment_methods.dart';
 
 class PrintLine {
   const PrintLine(this.label, this.value);
@@ -99,30 +100,86 @@ class TicketPrintData {
       if (timeParts.isNotEmpty) timeParts.join(' - '),
     ].join(' | ');
 
+    final bus = b.bus;
+    final route = b.route;
+    final busRouteFrom = bus.routeFrom.isNotEmpty
+        ? bus.routeFrom
+        : (route.busFrom.isNotEmpty ? route.busFrom : route.from);
+    final busRouteTo = bus.routeTo.isNotEmpty
+        ? bus.routeTo
+        : (route.busTo.isNotEmpty ? route.busTo : route.to);
+    final issued = (b.issuedLabel ?? '').isNotEmpty
+        ? b.issuedLabel!
+        : AppFormat.isoDateTime(b.createdAt);
+    final arrivalDate =
+        (b.arrivalDate ?? '').isNotEmpty ? b.arrivalDate! : b.travelDate;
+    final arrivalValue = arrivalDate.isNotEmpty && arrivalDate != b.travelDate
+        ? AppFormat.dateTime(arrivalDate, b.scheduleEnd)
+        : AppFormat.time(b.scheduleEnd);
+    final vendor = b.vendor;
+    final insurance = b.insurance;
+    final luggage = b.luggage;
+    final tra = b.tra;
+    final entries = b.passengerEntries;
+    final initialPassenger = entries.isNotEmpty ? entries.first.name : '';
+
     final journey = <PrintLine>[
       PrintLine('From', from.isEmpty ? '—' : from),
       PrintLine('To', to.isEmpty ? '—' : to),
-      if (b.route.via.isNotEmpty) PrintLine('Via', b.route.via.join(', ')),
+      if (busRouteFrom.isNotEmpty && busRouteTo.isNotEmpty)
+        PrintLine('Bus route', '$busRouteFrom -> $busRouteTo'),
+      if (route.via.isNotEmpty) PrintLine('Via', route.via.join(', ')),
       PrintLine('Date', AppFormat.date(b.travelDate)),
+      if ((b.reportingTime ?? '').isNotEmpty)
+        PrintLine('Reporting', AppFormat.time(b.reportingTime)),
       if (b.scheduleStart.isNotEmpty)
         PrintLine('Departure', AppFormat.time(b.scheduleStart)),
-      if (b.scheduleEnd.isNotEmpty)
-        PrintLine('Arrival', AppFormat.time(b.scheduleEnd)),
-      if (b.bus.companyName.isNotEmpty)
-        PrintLine('Company', b.bus.companyName),
-      if ((b.bus.busNumber ?? '').isNotEmpty)
-        PrintLine('Bus no.', b.bus.busNumber!),
+      if (b.scheduleEnd.isNotEmpty) PrintLine('Arrival', arrivalValue),
+      if (bus.companyName.isNotEmpty)
+        PrintLine('Company', bus.companyName),
+      if ((bus.registrationNumber ?? '').isNotEmpty)
+        PrintLine('Reg. no.', bus.registrationNumber!),
+      if ((bus.poBox ?? '').isNotEmpty) PrintLine('P.O. Box', bus.poBox!),
+      if ((bus.city ?? '').isNotEmpty) PrintLine('City/Town', bus.city!),
+      if ((bus.busNumber ?? '').isNotEmpty)
+        PrintLine('Bus no.', bus.busNumber!),
+      if (bus.busType.isNotEmpty) PrintLine('Bus type', bus.busType),
+      if ((bus.conductor ?? '').isNotEmpty)
+        PrintLine('Conductor', bus.conductor!),
+      if ((bus.conductorName ?? '').isNotEmpty)
+        PrintLine('Conductor name', bus.conductorName!),
       if ((b.boardingLocation ?? '').isNotEmpty)
         PrintLine('Boarding at', b.boardingLocation!),
+      if ((b.alightingLocation ?? '').isNotEmpty)
+        PrintLine('Alighting at', b.alightingLocation!),
+      if (vendor.name.isNotEmpty) PrintLine('Vendor', vendor.name),
+      if (vendor.contact.isNotEmpty)
+        PrintLine('Vendor phone', vendor.contact),
+      if (issued.isNotEmpty) PrintLine('Issued', issued),
     ];
 
     final passenger = <PrintLine>[
-      PrintLine('Name', b.passengerName.isEmpty ? '—' : b.passengerName),
+      PrintLine(
+        'Name',
+        b.passengerName.isNotEmpty
+            ? b.passengerName
+            : (initialPassenger.isEmpty ? '—' : initialPassenger),
+      ),
       PrintLine('Seat(s)', seats.isEmpty ? '—' : seats),
+      if (entries.length > 1)
+        for (final entry in entries)
+          PrintLine(
+            entry.seat.isEmpty ? 'Passenger' : 'Seat ${entry.seat}',
+            [
+              if (entry.name.isNotEmpty) entry.name,
+              if (entry.phone.isNotEmpty) entry.phone,
+            ].join(' · '),
+          ),
       if (b.contactPhone.isNotEmpty) PrintLine('Phone', b.contactPhone),
       if ((b.contactEmail ?? '').isNotEmpty)
         PrintLine('Email', b.contactEmail!),
-      if (b.excessLuggage) const PrintLine('Luggage', 'Excess luggage'),
+      if (b.excessLuggage || luggage.enabled)
+        const PrintLine('Luggage', 'Excess luggage'),
     ];
 
     final payment = <PrintLine>[
@@ -133,13 +190,76 @@ class TicketPrintData {
         PrintLine('Insurance', AppFormat.tzs(a.insurance)),
       if (a.luggage != 0) PrintLine('Luggage', AppFormat.tzs(a.luggage)),
       if (a.discount != 0)
-        PrintLine('Discount', AppFormat.tzs(-a.discount)),
+        PrintLine(
+          (b.discountPercentage ?? 0) > 0
+              ? 'Discount (${AppFormat.percent(b.discountPercentage)})'
+              : 'Discount',
+          AppFormat.tzs(-a.discount),
+        ),
+      if ((b.discountCode ?? '').isNotEmpty)
+        PrintLine('Discount code', b.discountCode!),
       if (a.walletApplied != 0)
         PrintLine('Wallet', AppFormat.tzs(-a.walletApplied)),
       if ((b.paymentMethod ?? '').isNotEmpty)
-        PrintLine('Method', b.paymentMethod!),
+        PrintLine('Method', PaymentMethods.label(b.paymentMethod!)),
       PrintLine('Status', b.paymentStatus),
+      if ((b.transactionRefId ?? '').isNotEmpty)
+        PrintLine('Transaction', b.transactionRefId!),
     ];
+
+    final sections = <PrintSection>[
+      PrintSection('Journey', journey),
+      PrintSection('Passenger', passenger),
+      PrintSection('Payment', payment),
+    ];
+
+    if (insurance.enabled) {
+      sections.add(PrintSection('Insurance', [
+        if (insurance.company.isNotEmpty)
+          PrintLine('Company', insurance.company),
+        if (insurance.type.isNotEmpty) PrintLine('Type', insurance.type),
+        if (insurance.policy.isNotEmpty) PrintLine('Policy', insurance.policy),
+        if ((insurance.startDate ?? '').isNotEmpty)
+          PrintLine('Issued', AppFormat.date(insurance.startDate)),
+        if ((insurance.expireDate ?? '').isNotEmpty)
+          PrintLine('Expires', AppFormat.date(insurance.expireDate)),
+        PrintLine('Amount', AppFormat.tzs(insurance.amount)),
+      ]));
+    }
+
+    if (luggage.enabled || b.excessLuggage) {
+      final weight = luggage.actualWeight != null
+          ? AppFormat.weight(luggage.actualWeight)
+          : luggage.estimatedWeight != null
+              ? '${AppFormat.weight(luggage.estimatedWeight)} (est.)'
+              : '—';
+      sections.add(PrintSection('Excess luggage', [
+        const PrintLine('Excess luggage', 'Yes'),
+        PrintLine('Weight', weight),
+        if (luggage.fee != 0)
+          PrintLine('Fee', AppFormat.tzs(luggage.fee)),
+        if ((luggage.description ?? '').isNotEmpty)
+          PrintLine('Description', luggage.description!),
+        if (luggage.feePerKg > 0)
+          PrintLine('Rate/kg', AppFormat.tzs(luggage.feePerKg)),
+      ]));
+    }
+
+    if (tra.hasDetails) {
+      sections.add(PrintSection('TRA verification', [
+        if ((tra.status ?? '').isNotEmpty) PrintLine('Status', tra.status!),
+        if ((tra.receiptNo ?? '').isNotEmpty)
+          PrintLine('Receipt no.', tra.receiptNo!),
+        if ((tra.vnum ?? '').isNotEmpty) PrintLine('VNUM', tra.vnum!),
+        if ((tra.zNumber ?? '').isNotEmpty)
+          PrintLine('Z number', tra.zNumber!),
+        if (tra.governmentLevy != 0 || tra.governmentLevyPercent != 0)
+          PrintLine(
+            'Gov. levy (${AppFormat.percent(tra.governmentLevyPercent)})',
+            AppFormat.tzs(tra.governmentLevy),
+          ),
+      ]));
+    }
 
     final qr = _buildQr(code);
 
@@ -152,11 +272,7 @@ class TicketPrintData {
           ? '${from.isEmpty ? '—' : from} -> ${to.isEmpty ? '—' : to}'
           : 'Bus ticket',
       subheadline: sub,
-      sections: [
-        PrintSection('Journey', journey),
-        PrintSection('Passenger', passenger),
-        PrintSection('Payment', payment),
-      ],
+      sections: sections,
       totalLabel: b.isPaid ? 'Amount paid' : 'Total payable',
       totalValue: AppFormat.tzs(a.paidTotal),
       footer: [
@@ -167,6 +283,7 @@ class TicketPrintData {
         else
           'Not valid for boarding until payment is confirmed.',
         'Booking: $code',
+        'www.hisgc.co.tz | *149*46*36# | +255 755 879 793',
       ],
       qrData: qr.data,
       qrSize: qr.size,

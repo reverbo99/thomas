@@ -47,6 +47,37 @@ abstract final class AppFormat {
     return buf.toString();
   }
 
+  static String _plainNumber(num value) {
+    final rounded = value.roundToDouble();
+    if ((value - rounded).abs() < 0.005) return value.round().toString();
+    var text = value.toStringAsFixed(2);
+    text = text.replaceFirst(RegExp(r'0+$'), '');
+    return text.replaceFirst(RegExp(r'\.$'), '');
+  }
+
+  static String weight(num? value) {
+    if (value == null) return '—';
+    return '${_plainNumber(value)} kg';
+  }
+
+  static String percent(num? value) {
+    if (value == null) return '—';
+    return '${_plainNumber(value)}%';
+  }
+
+  /// `22 Dec 2026 · 07:30` from an ISO timestamp (local time).
+  static String isoDateTime(String? iso) {
+    if (iso == null || iso.trim().isEmpty) return '';
+    final dt = DateTime.tryParse(iso.trim())?.toLocal();
+    if (dt == null) return iso;
+    final ymd = '${dt.year.toString().padLeft(4, '0')}-'
+        '${dt.month.toString().padLeft(2, '0')}-'
+        '${dt.day.toString().padLeft(2, '0')}';
+    final hm = '${dt.hour.toString().padLeft(2, '0')}:'
+        '${dt.minute.toString().padLeft(2, '0')}';
+    return dateTime(ymd, hm);
+  }
+
   static String km(num? value) {
     if (value == null) return '—';
     if (value == value.roundToDouble()) {

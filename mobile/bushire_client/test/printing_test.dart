@@ -72,6 +72,111 @@ void main() {
       expect((map['sections'] as List).first, containsPair('title', 'Journey'));
     });
 
+    test('includes insurance, luggage, TRA, vendor and per-seat details', () {
+      final full = Booking.fromJson({
+        'id': 9,
+        'booking_code': 'TKT-FULL',
+        'payment_status': 'Paid',
+        'travel_date': '2026-12-22',
+        'schedule_start': '07:30',
+        'schedule_end': '12:45',
+        'reporting_time': '07:00',
+        'issued_label': '21 Dec 2026 09:30 AM',
+        'seat': 'A2,A3',
+        'passenger_name': 'Asha Juma',
+        'contact_phone': '+255 700 000 000',
+        'bus': {
+          'company_name': 'HIGHLINK',
+          'bus_number': 'T123ABC',
+          'bus_type': 'Luxury',
+          'conductor': 'C-11',
+          'registration_number': 'REG-778',
+          'box': '1234',
+          'city': 'Dar es Salaam',
+          'route_from': 'Dar es Salaam',
+          'route_to': 'Arusha',
+        },
+        'route': {
+          'from': 'Ubungo',
+          'to': 'Nzuguni',
+          'via': ['Morogoro'],
+        },
+        'pickup_point': 'Ubungo',
+        'dropping_point': 'Nzuguni',
+        'boarding_location': 'Gate 2',
+        'alighting_location': 'Stage 1',
+        'passengers': [
+          {'seat': 'A2', 'name': 'Asha Juma', 'phone': '+255700000000'},
+          {'seat': 'A3', 'name': 'Juma Ali', 'phone': '+255711111111'},
+        ],
+        'vendor': {'name': 'Vendor One', 'contact': '+255711111111'},
+        'insurance': {
+          'enabled': true,
+          'company': 'G.A Insurance',
+          'type': 'Local',
+          'policy': 'Safiri salama - Domestic',
+          'amount': 1000,
+          'start_date': '2026-12-22',
+          'expire_date': '2026-12-23',
+        },
+        'luggage': {
+          'enabled': true,
+          'fee': 5000,
+          'estimated_weight': 10,
+          'fee_per_kg': 2500,
+        },
+        'tra': {
+          'status': 'verified',
+          'receipt_no': 'RCPT-1',
+          'vnum': 'VNUM-2',
+          'z_number': 'Z-3',
+          'government_levy': 900,
+          'government_levy_percent': 18,
+        },
+        'discount_code': 'SAVE10',
+        'discount_percentage': 10,
+        'payment_method': 'test_mode',
+        'transaction_ref_id': 'RTX-9',
+        'amounts': {
+          'fare': 40000,
+          'service_fee': 2000,
+          'insurance': 1000,
+          'luggage': 5000,
+          'discount': 4000,
+          'paid_total': 44000,
+        },
+      });
+
+      final data = TicketPrintData.fromBooking(full);
+      expect(
+        data.sections.map((s) => s.title),
+        ['Journey', 'Passenger', 'Payment', 'Insurance', 'Excess luggage', 'TRA verification'],
+      );
+      final journey = data.sections[0].lines;
+      expect(journey.any((l) => l.label == 'Reporting' && l.value == '07:00'), isTrue);
+      expect(journey.any((l) => l.label == 'Bus route' && l.value == 'Dar es Salaam -> Arusha'), isTrue);
+      expect(journey.any((l) => l.label == 'Reg. no.' && l.value == 'REG-778'), isTrue);
+      expect(journey.any((l) => l.label == 'Conductor' && l.value == 'C-11'), isTrue);
+      expect(journey.any((l) => l.label == 'Vendor' && l.value == 'Vendor One'), isTrue);
+      expect(journey.any((l) => l.label == 'Issued' && l.value == '21 Dec 2026 09:30 AM'), isTrue);
+
+      final passenger = data.sections[1].lines;
+      expect(passenger.any((l) => l.label == 'Seat A3' && l.value == 'Juma Ali · +255711111111'), isTrue);
+
+      final payment = data.sections[2].lines;
+      expect(payment.any((l) => l.label == 'Discount (10%)' && l.value == '-TZS 4,000'), isTrue);
+      expect(payment.any((l) => l.label == 'Method' && l.value == 'Test Mode'), isTrue);
+      expect(payment.any((l) => l.label == 'Transaction' && l.value == 'RTX-9'), isTrue);
+
+      final insurance = data.sections[3].lines;
+      expect(insurance.any((l) => l.label == 'Policy' && l.value == 'Safiri salama - Domestic'), isTrue);
+      final luggage = data.sections[4].lines;
+      expect(luggage.any((l) => l.label == 'Weight' && l.value == '10 kg (est.)'), isTrue);
+      final tra = data.sections[5].lines;
+      expect(tra.any((l) => l.label == 'Receipt no.' && l.value == 'RCPT-1'), isTrue);
+      expect(tra.any((l) => l.label == 'Gov. levy (18%)' && l.value == 'TZS 900'), isTrue);
+    });
+
     test('marks reserved and unpaid tickets distinctly', () {
       final reserved = TicketPrintData.fromBooking(paid.copyWith(
         paymentStatus: 'resaved',
