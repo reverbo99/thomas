@@ -629,11 +629,11 @@ class _PickerField extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 52),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(
                 children: [
-                  Icon(icon, size: 19, color: theme.colorScheme.primary),
-                  const SizedBox(width: 8),
+                  Icon(icon, size: 17, color: theme.colorScheme.primary),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -651,6 +651,7 @@ class _PickerField extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
                           style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
                             height: 1.25,
                           ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../core/theme/app_colors.dart';
 import '../data/geo/nominatim_service.dart';
 import '../data/geo/place_result.dart';
 
@@ -16,6 +17,8 @@ class PlaceAutocompleteField extends StatefulWidget {
     this.validator,
     this.showMyLocation = true,
     this.focusNode,
+    this.maxLength,
+    this.filled = false,
   });
 
   final TextEditingController controller;
@@ -26,6 +29,10 @@ class PlaceAutocompleteField extends StatefulWidget {
   final String? Function(String?)? validator;
   final bool showMyLocation;
   final FocusNode? focusNode;
+  final int? maxLength;
+
+  /// When true, renders as a filled rounded form field (standalone use).
+  final bool filled;
 
   @override
   State<PlaceAutocompleteField> createState() => _PlaceAutocompleteFieldState();
@@ -96,7 +103,11 @@ class _PlaceAutocompleteFieldState extends State<PlaceAutocompleteField> {
 
   void _select(PlaceResult place) {
     _suppressSearch = true;
-    widget.controller.text = place.displayName;
+    final max = widget.maxLength;
+    final text = max != null && place.displayName.length > max
+        ? place.displayName.substring(0, max)
+        : place.displayName;
+    widget.controller.text = text;
     widget.controller.selection = TextSelection.collapsed(
       offset: place.displayName.length,
     );
@@ -169,6 +180,12 @@ class _PlaceAutocompleteFieldState extends State<PlaceAutocompleteField> {
     final theme = Theme.of(context);
     final showList = _focusNode.hasFocus &&
         (_suggestions.isNotEmpty || _searching);
+    final filled = widget.filled;
+    final radius = BorderRadius.circular(16);
+    final outline = OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: const BorderSide(color: AppColors.border),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -177,6 +194,7 @@ class _PlaceAutocompleteFieldState extends State<PlaceAutocompleteField> {
           controller: widget.controller,
           focusNode: _focusNode,
           enabled: widget.enabled && !_locating,
+          maxLength: widget.maxLength,
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
             labelText: widget.label,
@@ -205,12 +223,37 @@ class _PlaceAutocompleteFieldState extends State<PlaceAutocompleteField> {
                         ),
                       )
                     : null),
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            errorBorder: InputBorder.none,
-            filled: false,
-            contentPadding: const EdgeInsets.symmetric(vertical: 8),
+            border: filled ? outline : InputBorder.none,
+            enabledBorder: filled ? outline : InputBorder.none,
+            focusedBorder: filled
+                ? OutlineInputBorder(
+                    borderRadius: radius,
+                    borderSide: BorderSide(
+                      color: theme.colorScheme.primary,
+                      width: 1.8,
+                    ),
+                  )
+                : InputBorder.none,
+            errorBorder: filled
+                ? OutlineInputBorder(
+                    borderRadius: radius,
+                    borderSide: BorderSide(color: theme.colorScheme.error),
+                  )
+                : InputBorder.none,
+            focusedErrorBorder: filled
+                ? OutlineInputBorder(
+                    borderRadius: radius,
+                    borderSide: BorderSide(
+                      color: theme.colorScheme.error,
+                      width: 1.8,
+                    ),
+                  )
+                : InputBorder.none,
+            filled: filled,
+            fillColor: filled ? AppColors.surface : null,
+            contentPadding: filled
+                ? const EdgeInsets.symmetric(horizontal: 16, vertical: 16)
+                : const EdgeInsets.symmetric(vertical: 8),
           ),
           validator: widget.validator,
         ),
