@@ -363,6 +363,7 @@ abstract final class AppStrings {
   static const String ticketTitle = 'Ticket';
   static const String ticketReady = 'Your ticket is ready';
   static const String downloadPdf = 'Download PDF ticket';
+  static const String printTicket = 'Print ticket';
   static const String cancelTicket = 'Cancel ticket';
   static const String requestRefund = 'Request refund';
   static const String rebookTicket = 'Rebook';

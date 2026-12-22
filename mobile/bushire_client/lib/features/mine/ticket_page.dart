@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/format.dart';
 import '../../core/phone.dart';
+import '../../core/printing/ticket_print_data.dart';
 import '../../core/settings_controller.dart';
 import '../../core/strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -21,7 +22,9 @@ import '../../widgets/app_gradient_background.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/status_chip.dart';
+import '../../widgets/ticket_qr.dart';
 import '../booking/payment_waiting_page.dart';
+import 'print_ticket_sheet.dart';
 import 'rebook_page.dart';
 import 'refund_form_page.dart';
 import 'transfer_page.dart';
@@ -135,6 +138,18 @@ class _TicketPageState extends State<TicketPage> {
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
+  }
+
+  Future<void> _printTicket(Booking b) async {
+    final api = context.read<ClientApi>();
+    final code = b.bookingCode.isEmpty ? '#${b.id}' : b.bookingCode;
+    final message = await showTicketPrintSheet(
+      context,
+      data: TicketPrintData.fromBooking(b),
+      loadPdf: () => api.ticketPdf(b.id),
+      jobName: 'HISGC ticket ${b.bookingCode.isEmpty ? b.id : b.bookingCode}',
+    );
+    if (message != null) _toast('$message · $code');
   }
 
   String _cancelPolicyText() {
@@ -259,12 +274,15 @@ class _TicketPageState extends State<TicketPage> {
 
   Future<void> _payResaved(Booking b) async {
     final settings = context.read<SettingsController>().settings;
+    final session = context.read<SessionController>();
+    final isCustomer = session.isLoggedIn &&
+        (session.currentUser?.isCustomer ?? false);
     final walletBalance = context.read<WalletController>().balance;
-    final methods = settings.paymentMethods(isCustomer: true)
+    final methods = settings.paymentMethods(isCustomer: isCustomer)
         .map((e) => e.toLowerCase())
         .where((m) =>
             (m == 'clickpesa' || m == 'mixx' || m == 'dpo' || m == 'airtel') ||
-            (m == 'wallet' && walletBalance > 0))
+            (m == 'wallet' && isCustomer && walletBalance > 0))
         .toList();
     if (methods.isEmpty) {
       _toast('No payment methods available');
@@ -514,12 +532,38 @@ class _TicketPageState extends State<TicketPage> {
                         _ResavedBanner(booking: b),
                       ],
                       const SizedBox(height: 14),
-                      PrimaryButton(
-                        label: AppStrings.downloadPdf,
-                        icon: Icons.download_rounded,
-                        isLoading: _downloading,
-                        onPressed: _downloading ? null : () => _downloadPdf(b),
-                      ),
+                      if (b.isPaid || b.isResaved) ...[
+                        PrimaryButton(
+                          label: AppStrings.printTicket,
+                          icon: Icons.print_rounded,
+                          onPressed: () => _printTicket(b),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: _downloading ? null : () => _downloadPdf(b),
+                          icon: _downloading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2.2),
+                                )
+                              : const Icon(Icons.download_rounded),
+                          label: const Text(AppStrings.downloadPdf),
+                        ),
+                      ] else ...[
+                        PrimaryButton(
+                          label: AppStrings.downloadPdf,
+                          icon: Icons.download_rounded,
+                          isLoading: _downloading,
+                          onPressed: _downloading ? null : () => _downloadPdf(b),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: () => _printTicket(b),
+                          icon: const Icon(Icons.print_rounded),
+                          label: const Text(AppStrings.printTicket),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       _ActionsSection(
                         booking: b,
@@ -551,10 +595,10 @@ class _TicketHeader extends StatelessWidget {
     final paid = booking.isPaid;
     final resaved = booking.isResaved;
     final bg = paid
-        ? const Color(0xFF166534)
+        ? AppColors.accentDark
         : resaved
-            ? const Color(0xFF92400E)
-            : const Color(0xFF475569);
+            ? AppColors.warningInk
+            : AppColors.inkSoft;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
@@ -721,6 +765,27 @@ class _TicketBody extends StatelessWidget {
                 '${booking.route.from} → ${booking.route.to}'
                 '${booking.route.via.isNotEmpty ? ' · via ${booking.route.via.join(', ')}' : ''}',
                 style: theme.textTheme.bodySmall?.copyWith(color: AppColors.muted),
+              ),
+            ],
+            if (booking.bookingCode.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Center(
+                child: Column(
+                  children: [
+                    TicketQr(
+                      data: booking.bookingCode,
+                      size: 124,
+                      semanticsLabel:
+                          'Ticket QR code for booking ${booking.bookingCode}',
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Scan at boarding',
+                      style: theme.textTheme.labelSmall
+                          ?.copyWith(color: AppColors.muted),
+                    ),
+                  ],
+                ),
               ),
             ],
             const Divider(height: 24),

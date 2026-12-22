@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/auth/session_controller.dart';
@@ -126,6 +127,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _search() {
+    HapticFeedback.selectionClick();
     final from = _from;
     final to = _to;
     if (from == null || to == null) {
@@ -173,6 +175,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _runPopular(PopularRoute route) async {
+    HapticFeedback.selectionClick();
     setState(() {
       _from = route.fromCity;
       _to = route.toCity;
@@ -234,19 +237,16 @@ class _HomePageState extends State<HomePage> {
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  Column(
                     children: [
-                      for (final route in settings.popularRoutes)
-                        ActionChip(
-                          onPressed: () => _runPopular(route),
-                          avatar: const Icon(Icons.trending_up_rounded, size: 18),
-                          label: Text(
-                            '${route.fromCity.name} → ${route.toCity.name}'
-                            '${route.priceFrom != null ? ' · ${AppFormat.tzs(route.priceFrom)}' : ''}',
-                          ),
+                      for (var i = 0; i < settings.popularRoutes.length; i++) ...[
+                        _PopularRouteCard(
+                          route: settings.popularRoutes[i],
+                          onTap: () => _runPopular(settings.popularRoutes[i]),
                         ),
+                        if (i < settings.popularRoutes.length - 1)
+                          const SizedBox(height: 8),
+                      ],
                     ],
                   ),
                 ],
@@ -517,6 +517,86 @@ abstract final class MainShellBridge {
   static void requestTab(int index) => onRequestTab?.call(index);
 }
 
+class _PopularRouteCard extends StatelessWidget {
+  const _PopularRouteCard({required this.route, required this.onTap});
+
+  final PopularRoute route;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final price = route.priceFrom;
+    return Semantics(
+      button: true,
+      label:
+          '${route.fromCity.name} to ${route.toCity.name}${price != null ? ', from ${AppFormat.tzs(price)}' : ''}',
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.brandSofter,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.route_rounded,
+                      size: 21,
+                      color: AppColors.brand,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${route.fromCity.name} → ${route.toCity.name}',
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        if (price != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'From ${AppFormat.tzs(price)}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.accentDark,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.muted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PickerField extends StatelessWidget {
   const _PickerField({
     required this.label,
@@ -533,45 +613,55 @@ class _PickerField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
+    final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
-      child: Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceLow,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: theme.colorScheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
+      side: const BorderSide(color: AppColors.border),
+    );
+    return Semantics(
+      button: true,
+      label: '$label, ${value ?? 'not selected'}',
+      child: Material(
+        color: AppColors.surface,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
                 children: [
-                  Text(
-                    label,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.muted,
-                      height: 1.1,
-                    ),
-                  ),
-                  Text(
-                    value ?? '—',
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
+                  Icon(icon, size: 19, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: AppColors.muted,
+                            height: 1.15,
+                          ),
+                        ),
+                        Text(
+                          value ?? '—',
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

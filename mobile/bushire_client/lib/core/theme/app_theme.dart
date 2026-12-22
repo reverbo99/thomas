@@ -3,11 +3,11 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-/// Shared Material 3 theme for Bushire Customer.
+/// Shared Material 3 theme for HISGC Tickets.
 ///
-/// Design language: clean slate neutrals, an orange brand accent, Plus Jakarta
-/// Sans type, generous radii and hairline-bordered cards for a modern,
-/// trustworthy transport-service feel.
+/// Design language: warm terracotta and fresh green on cream surfaces,
+/// Lexend headings with Source Sans 3 body, generous radii, hairline borders
+/// and comfortable 48dp+ touch targets.
 abstract final class AppTheme {
   /// Corner radius scale.
   static const double radiusSm = 12;
@@ -24,6 +24,7 @@ abstract final class AppTheme {
       visualDensity: VisualDensity.standard,
       scaffoldBackgroundColor: AppColors.surfaceLow,
       splashFactory: InkSparkle.splashFactory,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
     );
 
     final textTheme = _textTheme(base.textTheme, colorScheme);
@@ -39,18 +40,18 @@ abstract final class AppTheme {
         foregroundColor: colorScheme.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
-        titleTextStyle: GoogleFonts.plusJakartaSans(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
+        titleTextStyle: GoogleFonts.lexend(
+          fontSize: 21,
+          fontWeight: FontWeight.w700,
           color: colorScheme.onSurface,
-          letterSpacing: -0.4,
+          letterSpacing: -0.3,
         ),
       ),
 
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colorScheme.surfaceContainerLow,
-        hintStyle: TextStyle(color: AppColors.faint),
+        fillColor: AppColors.surface,
+        hintStyle: const TextStyle(color: AppColors.faint),
         labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
         floatingLabelStyle: TextStyle(
           color: colorScheme.primary,
@@ -66,7 +67,7 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
-          borderSide: BorderSide(color: colorScheme.primary, width: 1.6),
+          borderSide: BorderSide(color: colorScheme.primary, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
@@ -74,7 +75,7 @@ abstract final class AppTheme {
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
-          borderSide: BorderSide(color: colorScheme.error, width: 1.6),
+          borderSide: BorderSide(color: colorScheme.error, width: 1.8),
         ),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -82,7 +83,7 @@ abstract final class AppTheme {
 
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(48, 52),
           elevation: 0,
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
@@ -90,7 +91,7 @@ abstract final class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusMd),
           ),
-          textStyle: GoogleFonts.plusJakartaSans(
+          textStyle: GoogleFonts.sourceSans3(
             fontWeight: FontWeight.w700,
             fontSize: 16,
             letterSpacing: 0.1,
@@ -100,15 +101,15 @@ abstract final class AppTheme {
 
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(48, 52),
           foregroundColor: colorScheme.onSurface,
           side: BorderSide(color: colorScheme.outline),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusMd),
           ),
-          textStyle: GoogleFonts.plusJakartaSans(
+          textStyle: GoogleFonts.sourceSans3(
             fontWeight: FontWeight.w600,
-            fontSize: 15,
+            fontSize: 15.5,
           ),
         ),
       ),
@@ -116,10 +117,18 @@ abstract final class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: colorScheme.primary,
-          textStyle: GoogleFonts.plusJakartaSans(
+          minimumSize: const Size(48, 48),
+          textStyle: GoogleFonts.sourceSans3(
             fontWeight: FontWeight.w600,
             fontSize: 15,
           ),
+        ),
+      ),
+
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: colorScheme.onSurface,
         ),
       ),
 
@@ -127,7 +136,7 @@ abstract final class AppTheme {
         elevation: 0,
         color: colorScheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
-        shadowColor: AppColors.ink.withValues(alpha: 0.06),
+        shadowColor: AppColors.ink.withValues(alpha: 0.05),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLg),
           side: BorderSide(color: colorScheme.outlineVariant),
@@ -142,14 +151,14 @@ abstract final class AppTheme {
       ),
 
       chipTheme: ChipThemeData(
-        backgroundColor: colorScheme.surfaceContainerHigh,
+        backgroundColor: AppColors.surfaceHigh,
         selectedColor: colorScheme.primaryContainer,
         side: BorderSide(color: colorScheme.outlineVariant),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusSm),
         ),
-        labelStyle: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
+        labelStyle: GoogleFonts.sourceSans3(
+          fontSize: 13.5,
           fontWeight: FontWeight.w600,
           color: colorScheme.onSurface,
         ),
@@ -157,6 +166,7 @@ abstract final class AppTheme {
 
       listTileTheme: ListTileThemeData(
         iconColor: colorScheme.onSurfaceVariant,
+        minVerticalPadding: 10,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusMd),
         ),
@@ -165,9 +175,10 @@ abstract final class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.ink,
-        contentTextStyle: GoogleFonts.plusJakartaSans(
+        contentTextStyle: GoogleFonts.sourceSans3(
           color: Colors.white,
           fontWeight: FontWeight.w500,
+          fontSize: 15,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusSm),
@@ -181,7 +192,7 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLg),
         ),
-        titleTextStyle: GoogleFonts.plusJakartaSans(
+        titleTextStyle: GoogleFonts.lexend(
           fontSize: 19,
           fontWeight: FontWeight.w700,
           color: colorScheme.onSurface,
@@ -191,6 +202,8 @@ abstract final class AppTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colorScheme.surface,
         surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        dragHandleColor: AppColors.borderStrong,
         shape: const RoundedRectangleBorder(
           borderRadius:
               BorderRadius.vertical(top: Radius.circular(radiusXl)),
@@ -208,7 +221,7 @@ abstract final class AppTheme {
         height: 72,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          return GoogleFonts.plusJakartaSans(
+          return GoogleFonts.sourceSans3(
             fontSize: 12.5,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
             letterSpacing: selected ? 0 : 0.1,
@@ -230,70 +243,70 @@ abstract final class AppTheme {
     );
   }
 
-  /// Plus Jakarta Sans type scale with tightened display tracking and
-  /// slate-ink defaults.
+  /// Lexend headings + Source Sans 3 body with comfortable line heights.
   static TextTheme _textTheme(TextTheme base, ColorScheme cs) {
-    final t = GoogleFonts.plusJakartaSansTextTheme(base);
-    return t.copyWith(
-      displaySmall: t.displaySmall?.copyWith(
-        fontWeight: FontWeight.w800,
+    final body = GoogleFonts.sourceSans3TextTheme(base);
+    final heading = GoogleFonts.lexendTextTheme(base);
+    return body.copyWith(
+      displaySmall: heading.displaySmall?.copyWith(
+        fontWeight: FontWeight.w700,
         letterSpacing: -0.5,
         color: cs.onSurface,
       ),
-      headlineMedium: t.headlineMedium?.copyWith(
+      headlineMedium: heading.headlineMedium?.copyWith(
         fontWeight: FontWeight.w700,
         letterSpacing: -0.4,
         color: cs.onSurface,
       ),
-      headlineSmall: t.headlineSmall?.copyWith(
+      headlineSmall: heading.headlineSmall?.copyWith(
         fontWeight: FontWeight.w700,
         letterSpacing: -0.3,
         color: cs.onSurface,
       ),
-      titleLarge: t.titleLarge?.copyWith(
+      titleLarge: heading.titleLarge?.copyWith(
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
         color: cs.onSurface,
       ),
-      titleMedium: t.titleMedium?.copyWith(
+      titleMedium: heading.titleMedium?.copyWith(
         fontSize: 17,
         fontWeight: FontWeight.w700,
         color: cs.onSurface,
       ),
-      titleSmall: t.titleSmall?.copyWith(
+      titleSmall: heading.titleSmall?.copyWith(
         fontSize: 15,
         fontWeight: FontWeight.w700,
         color: cs.onSurface,
       ),
-      bodyLarge: t.bodyLarge?.copyWith(
+      bodyLarge: body.bodyLarge?.copyWith(
         fontSize: 16.5,
         fontWeight: FontWeight.w500,
-        height: 1.5,
+        height: 1.55,
         color: cs.onSurface,
       ),
-      bodyMedium: t.bodyMedium?.copyWith(
-        fontSize: 15,
+      bodyMedium: body.bodyMedium?.copyWith(
+        fontSize: 15.5,
         fontWeight: FontWeight.w500,
         height: 1.5,
         color: AppColors.inkSoft,
       ),
-      bodySmall: t.bodySmall?.copyWith(
-        fontSize: 13.5,
+      bodySmall: body.bodySmall?.copyWith(
+        fontSize: 14,
         fontWeight: FontWeight.w500,
         height: 1.45,
         color: AppColors.inkSoft,
       ),
-      labelLarge: t.labelLarge?.copyWith(
+      labelLarge: body.labelLarge?.copyWith(
         fontSize: 15,
         fontWeight: FontWeight.w700,
         letterSpacing: 0.1,
       ),
-      labelMedium: t.labelMedium?.copyWith(
-        fontSize: 13,
+      labelMedium: body.labelMedium?.copyWith(
+        fontSize: 13.5,
         fontWeight: FontWeight.w600,
       ),
-      labelSmall: t.labelSmall?.copyWith(
-        fontSize: 12,
+      labelSmall: body.labelSmall?.copyWith(
+        fontSize: 12.5,
         fontWeight: FontWeight.w600,
       ),
     );

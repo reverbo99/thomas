@@ -5,6 +5,7 @@ import 'core/auth/session_controller.dart';
 import 'core/di/app_scope.dart';
 import 'core/l10n.dart';
 import 'core/navigation/main_shell.dart';
+import 'core/printing/printer_service.dart';
 import 'core/settings_controller.dart';
 import 'core/strings.dart';
 import 'core/theme/app_colors.dart';
@@ -34,6 +35,7 @@ class _BushireClientAppState extends State<BushireClientApp> {
   late final SettingsController _settings;
   late final WalletController _wallet;
   late final LocaleController _locale;
+  late final PrinterService _printerService;
   late final AppServices _services;
 
   bool _booting = true;
@@ -59,6 +61,7 @@ class _BushireClientAppState extends State<BushireClientApp> {
     _wallet = WalletController(clientApi: _clientApi);
     _locale = LocaleController();
     LocaleController.install(_locale);
+    _printerService = PrinterService();
 
     _services = AppServices(
       authRepository: _session,
@@ -102,6 +105,7 @@ class _BushireClientAppState extends State<BushireClientApp> {
         Provider<ApiClient>.value(value: _apiClient),
         Provider<ClientApi>.value(value: _clientApi),
         Provider<DraftStore>.value(value: _draftStore),
+        Provider<PrinterService>.value(value: _printerService),
         ChangeNotifierProvider<SessionController>.value(value: _session),
         ChangeNotifierProvider<SettingsController>.value(value: _settings),
         ChangeNotifierProvider<WalletController>.value(value: _wallet),

@@ -6,7 +6,9 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:bushire_client/core/di/app_scope.dart';
 import 'package:bushire_client/core/format.dart';
+import 'package:bushire_client/core/printing/ticket_print_data.dart';
 import 'package:bushire_client/core/strings.dart';
+import 'package:bushire_client/features/mine/print_ticket_sheet.dart';
 import 'package:bushire_client/data/api/api_exception.dart';
 import 'package:bushire_client/data/models/booking_model.dart';
 import 'package:bushire_client/data/models/coaster_model.dart';
@@ -350,6 +352,20 @@ class _TripDetailPageState extends State<TripDetailPage> {
     }
   }
 
+  Future<void> _printReceipt() async {
+    final t = _trip;
+    if (t == null) return;
+    final repo = AppScope.of(context).bookingRepository;
+    final code = t.orderCode ?? '#${t.id}';
+    final message = await showTicketPrintSheet(
+      context,
+      data: TicketPrintData.fromHire(t),
+      loadPdf: () => repo.downloadReceiptPdf(widget.bookingId),
+      jobName: 'HISGC hire ${t.orderCode ?? t.id}',
+    );
+    if (message != null) _snack('$message · $code');
+  }
+
   Widget _actionButton({
     required IconData icon,
     required String label,
@@ -635,7 +651,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
                         _actionButton(
                           icon: Icons.print_outlined,
                           label: AppStrings.printReceipt,
-                          onPressed: _openReceipt,
+                          onPressed: _printReceipt,
                         ),
                       ],
                       if (t.canCancel) ...[

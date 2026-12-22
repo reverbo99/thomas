@@ -167,11 +167,19 @@ class SearchResponse {
             .toList(growable: false)
         : const <TripResult>[];
     return SearchResponse(
-      from: asString(search['departure_city'] ?? search['from']),
-      to: asString(search['arrival_city'] ?? search['to']),
+      from: _cityName(search['departure_city'] ?? search['from']),
+      to: _cityName(search['arrival_city'] ?? search['to']),
       departureDate: asString(search['departure_date']),
       passengers: asInt(search['passengers'], 1),
       results: results,
     );
+  }
+
+  static String _cityName(dynamic raw) {
+    if (raw is Map) {
+      final map = asMap(raw);
+      return asString(map['name'] ?? map['city'] ?? map['city_name']);
+    }
+    return asString(raw);
   }
 }

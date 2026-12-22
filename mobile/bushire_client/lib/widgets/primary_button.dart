@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-/// Primary filled CTA with optional loading spinner (disables while loading).
+/// Primary filled CTA with optional loading spinner (disables while loading)
+/// and light haptic feedback on press.
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -20,7 +22,12 @@ class PrimaryButton extends StatelessWidget {
     final enabled = onPressed != null && !isLoading;
 
     return FilledButton(
-      onPressed: enabled ? onPressed : null,
+      onPressed: enabled
+          ? () {
+              HapticFeedback.selectionClick();
+              onPressed!();
+            }
+          : null,
       child: isLoading
           ? SizedBox(
               height: 22,
@@ -38,7 +45,13 @@ class PrimaryButton extends StatelessWidget {
                   children: [
                     Icon(icon, size: 20),
                     const SizedBox(width: 8),
-                    Text(label),
+                    Flexible(
+                      child: Text(
+                        label,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
                   ],
                 ),
     );
